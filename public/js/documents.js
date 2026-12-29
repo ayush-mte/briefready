@@ -11,6 +11,7 @@ const NAMES = {
 };
 const AREAS = [...CATEGORIES, CONTEXT].map(([key]) => [key, NAMES[key]]);
 const unique = (lines) => [...new Set(lines)];
+const plain = (text) => text.replace(/[.;,]+$/, '');
 const section = (title, lines) => (lines.length ? ['', title, ...unique(lines)] : []);
 const note = (item) => `${item.status === 'user' ? ' (you confirmed this)' : ''}${isSupplyDate(item) ? ' (date for the client to send material, not the project deadline)' : ''}`;
 
@@ -20,7 +21,7 @@ function confirmedByArea(items) {
   return AREAS.flatMap(([key, name]) => {
     const found = items.filter((i) => i.category === key && isConfirmed(i) && !listed.has(i.quote));
     found.forEach((i) => listed.add(i.quote));
-    return found.length ? [`${name}:`, ...unique(found.map((i) => `- "${i.quote}"${note(i)}`))] : [];
+    return found.length ? [`${name}: ${unique(found.map((i) => `${plain(i.quote)}${note(i)}`)).join('. ')}`] : [];
   });
 }
 
@@ -33,22 +34,22 @@ export function internalDocument(items, conflicts = []) {
     const same = open.filter((i) => i.quote === quote);
     const why = unique(same.flatMap((i) => i.reasons)).join('; ') || 'you moved it here';
     return same[0].start === -1
-      ? `- Suggestion that is NOT in the client's message: ${quote} (${why})`
-      : `- "${quote}" (${why})`;
+      ? `Suggestion that is NOT in the client's message: ${plain(quote)} (${why})`
+      : `${plain(quote)} (${why})`;
   });
-  const missing = buildChecklist(items).filter((row) => row.state === 'Missing').map((row) => `- ${NAMES[row.key]}`);
+  const missing = buildChecklist(items).filter((row) => row.state === 'Missing').map((row) => NAMES[row.key]);
   const duties = items.filter((i) => i.who && i.status !== 'superseded')
-    .map((i) => `- ${i.who}${i.due ? `, ${i.due}` : ''}: "${i.quote}"`);
+    .map((i) => `${i.who}${i.due ? `, ${i.due}` : ''}: ${plain(i.quote)}`);
   const ready = !conflicts.length && !unclear.length;
   return [
     'YOUR PROJECT NOTES (do not send to the client)',
     ready ? 'No unclear points found. Check the missing list before you start.' : 'Not ready to start. Sort out the points below first.',
-    ...section('FIX THESE FIRST', conflicts.map((c) => `- Two answers about ${c.label}: "${c.a.quote}"${c.a.start === c.b.start ? '' : ` and "${c.b.quote}"`}`)),
+    ...section('FIX THESE FIRST', conflicts.map((c) => `Two answers about ${c.label}: ${plain(c.a.quote)}${c.a.start === c.b.start ? '' : ` / ${plain(c.b.quote)}`}`)),
     ...section('CLEAR', confirmedByArea(items)),
     ...section('NOT CLEAR YET', unclear),
-    ...section('NOT MENTIONED', missing),
+    ...section('NOT MENTIONED', missing.length ? [missing.join(', ')] : []),
     ...section('WHO DOES WHAT', duties),
-    ...section('SET ASIDE BY YOU', items.filter((i) => i.status === 'superseded').map((i) => `- "${i.quote}"`)),
+    ...section('SET ASIDE BY YOU', items.filter((i) => i.status === 'superseded').map((i) => plain(i.quote))),
   ].join('\n');
 }
 
@@ -64,7 +65,7 @@ export function clientDocument(items, conflicts = []) {
     if (q.choices.length) lines.push(`You can choose: ${q.choices.join(' / ')}`);
     lines.push('Your answer:');
   });
-  lines.push(...section('EXTRAS YOU MAY WANT (optional, tell me yes or no)', suggestions(items).map((text) => `- ${text}`)));
+  lines.push(...section('EXTRAS YOU MAY WANT (optional, tell me yes or no)', suggestions(items).map((text) => text)));
   lines.push('', 'Thank you.');
   return lines.join('\n');
 }

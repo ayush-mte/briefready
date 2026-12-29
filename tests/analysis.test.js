@@ -109,10 +109,12 @@ test('quotes are exact and documents quote only the original', () => {
   for (const text of Object.values(SAMPLES)) {
     const { items, conflicts } = run(text);
     assert.ok(items.every((i) => text.slice(i.start, i.end) === i.quote));
-    const documents = internalDocument(items, conflicts) + '\n' + clientDocument(items, conflicts);
-    // Quoted client text appears after a list marker, a box, or "You wrote".
-    for (const [, quote] of documents.matchAll(/(?:^- |^\[ \] |You wrote |and also )"([^"]+)"/gm)) {
-      assert.ok(text.includes(quote), quote);
+    // Every clear sentence reaches both documents in the client's own words.
+    const client = clientDocument(items, conflicts);
+    const notes = internalDocument(items, conflicts);
+    for (const item of items.filter((i) => i.status === 'confirmed')) {
+      const words = item.quote.replace(/[.;,]+$/, '');
+      assert.ok(client.includes(words) && notes.includes(words), words);
     }
   }
 });

@@ -28,8 +28,8 @@ export function buildQuestions(items, conflicts = []) {
   const questions = conflicts.map((c) => {
     return { priority: 'Critical', choices: [],
       text: c.a.start === c.b.start
-        ? `You wrote "${c.a.quote}". This gives two answers about ${c.label}. Which one is right?`
-        : `You wrote "${c.a.quote}" and also "${c.b.quote}". Which one is right?` };
+        ? `You wrote: ${c.a.quote}\nThis gives two answers about ${c.label}. Which one is right?`
+        : `You told me two different things:\n${c.a.quote}\n${c.b.quote}\nWhich one is right?` };
   });
   // A payment feature with no provider named leaves a real decision open.
   const quotes = items.filter((item) => isConfirmed(item) && item.category !== 'outOfScope').map((item) => item.quote).join(' ');
@@ -50,8 +50,8 @@ export function buildQuestions(items, conflicts = []) {
       const hints = [...new Set([...HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q),
         ...vague])];
       if (quotes.some((q) => /\d\s*(?:-|–|to|or)\s*\d+\s*pages/i.test(q))) hints.unshift('How many pages exactly, and what should each one be?');
-      const quoted = quotes.map((q) => `"${q}"`).join(' and ');
-      questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
+      const quoted = quotes.join('\n');
+      questions.push({ priority, choices: [], text: `You wrote: ${quoted}\n${hints.join(' ') || clarify}` });
     } else if (missing && !list.some((item) => item.start !== -1 && !item.locked)
       && !conflicts.some((c) => c.category === category)) {
       // Only a subject the message never mentions is asked about.

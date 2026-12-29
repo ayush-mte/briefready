@@ -26,7 +26,7 @@ test('model items in a conflict lose Confirmed until the user chooses', () => {
     { category: 'deliverables', quote: 'Build 3 pages', value: '3 pages' }]);
   applyConflicts(items, conflicts);
   assert.ok(items.every((i) => i.status === 'unclear'));
-  assert.match(clientDocument(items, openConflicts(conflicts)), /and also "Build 3 pages\."/);
+  assert.match(clientDocument(items, openConflicts(conflicts)), /different things:\nBuild 5 pages\.\nBuild 3 pages\./);
   items = chooseSide(items, conflicts, 0, 'b');
   assert.deepEqual(items.map((i) => i.status), ['superseded', 'user']);
 });
