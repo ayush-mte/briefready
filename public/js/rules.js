@@ -57,7 +57,8 @@ function classify(sentence, heading) {
 
 function headingCategory(text) {
   const match = W.HEADINGS.find(([, pattern]) => pattern.test(text));
-  return match ? match[0] : 'unknown';
+  if (W.DOUBTFUL_HEADING.test(text)) return 'unknown';
+  return match ? match[0] : null;
 }
 
 const PLEASANTRY = /^(?:(?:hi|hello|hey|dear|namaste)(?:\s+(?!hope\b|how\b)[a-z]+)?\s*[,!-]\s*)?(?:(?:i\s+)?hope (?:you(?:['’]re| are)?(?: all)?(?: doing)?(?: good| well| great| fine)|(?:you|this (?:email|message)) (?:is |finds you )?(?:doing )?(?:good|well|great|fine)|all is well)|how are you(?: doing)?)\s*(?:[,.!?]+\s*|$)/i;
@@ -104,7 +105,8 @@ export function readSentences(original) {
     // "Thanks, Rahul" at the end of a line.
     const thanks = text.match(SIGN_OFF);
     if (thanks && /^[,–—-]\s*(?:[A-Z][\w.'’-]*\s*){1,3}$/.test(text.slice(thanks[0].length))) continue;
-    if (text.endsWith(':') && text.length <= 60) {
+    // "Features:" or a markdown "## Features" line.
+    if ((text.endsWith(':') || text.startsWith('#')) && text.length <= 60) {
       heading = headingCategory(text);
       continue;
     }

@@ -1,4 +1,4 @@
-import { CATEGORIES, CONTEXT } from './words.js';
+import { CATEGORIES, CONTEXT, isPickedUp } from './words.js';
 import { isConfirmed, isSupplyDate, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 
@@ -23,7 +23,14 @@ export function internalDocument(items, conflicts = []) {
     '', '## Project overview', 'Project name: To be confirmed', '', `### ${CONTEXT[1]}`, ...orNone(confirmed(CONTEXT[0])),
     '', '## Confirmed requirements',
   ];
-  for (const [key, name] of CATEGORIES) lines.push('', `### ${name}`, ...orNone(confirmed(key)));
+  // An area with nothing confirmed still shows what was said, clearly not confirmed.
+  const waiting = (key) => unique(items
+    .filter((i) => i.category === key && i.start !== -1 && ['review', 'unclear'].includes(i.status))
+    .map((i) => `- To be confirmed. The message says: "${i.quote}"`));
+  for (const [key, name] of CATEGORIES) {
+    const found = confirmed(key);
+    lines.push('', `### ${name}`, ...orNone(found.length ? found : waiting(key)));
+  }
   const duties = items.filter((i) => i.who && i.status !== 'superseded').map((i) =>
     `- ${i.who}${i.due ? `, ${i.due}` : ''}: "${i.quote}"${isConfirmed(i) ? '' : ' (not confirmed)'}`);
   lines.push('', '## Who is responsible', ...orNone(duties));
@@ -50,7 +57,12 @@ export function clientDocument(items, conflicts = []) {
   const questions = buildQuestions(items, conflicts).slice(0, MAX_QUESTIONS);
   const lines = ['# A few questions about your project', '',
     'Thank you for your message. Before starting, I want to make sure I understand it correctly.',
-    '', '## What I understood', ...orNone(understood, '- Nothing is clear enough to list yet.')];
+  ];
+  const picked = unique(items.filter(isPickedUp).map((i) => `- "${i.quote}"`));
+  if (understood.length || !picked.length) {
+    lines.push('', '## What I understood', ...orNone(understood, '- Nothing is clear enough to list yet.'));
+  }
+  if (picked.length) lines.push('', '## Please check that I have these right', ...picked);
   if (!questions.length) lines.push('', 'I have no questions from this check. Please confirm the points above.');
   let priority = '';
   questions.forEach((q, index) => {

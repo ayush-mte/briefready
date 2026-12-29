@@ -1,4 +1,4 @@
-import { HINGLISH, VAGUE, vagueQuestion } from './words.js';
+import { HINGLISH, VAGUE, vagueQuestion, isPickedUp } from './words.js';
 import { isConfirmed, isSupplyDate } from './brief.js';
 
 export const MAX_QUESTIONS = 7;
@@ -50,7 +50,9 @@ export function buildQuestions(items, conflicts = []) {
         ...vague])];
       const quoted = quotes.map((q) => `"${q}"`).join(' and ');
       questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
-    } else if (missing && !list.some(isConfirmed) && !conflicts.some((c) => c.category === category)) {
+    } else if (missing && !list.some(isConfirmed) && !list.some(isPickedUp)
+      && !conflicts.some((c) => c.category === category)) {
+      // Picked-up points are listed for the client to check, not asked one by one.
       // Something was said but not accepted: ask about those exact words.
       const said = list.find((item) => item.status === 'review' && !item.locked && item.start !== -1
         && !asked.has(item.quote) && !inConflict(item.quote));

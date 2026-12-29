@@ -66,7 +66,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **No temperature, no tools.** Effort is `low`, `max_tokens` is 8,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
-- **Failure.** An error is shown, then clearly labelled rules-only results in which nothing is automatically confirmed.
+- **Failure.** A short reason is shown, then clearly labelled rules-only results. Nothing is confirmed automatically; the user can read the picked-up points and confirm them. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
 - **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
 - **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
 - Pasted text is inserted with `textContent`, under a Content Security Policy.
@@ -88,7 +88,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 What was checked:
 
-- `npm test`: 49 tests pass, including one for each reported bug. The model is faked in every test.
+- `npm test`: 54 tests pass, including one for each reported bug. The model is faked in every test.
 - Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; rules-only mode confirmed nothing.
 - `node eval/run.js` (rules only, 10 development messages): 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. Nothing is confirmed in this mode, so it says nothing about wrong confirmations. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 

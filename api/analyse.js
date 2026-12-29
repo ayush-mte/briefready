@@ -86,12 +86,27 @@ export async function propose(message, key, fetcher = fetch) {
     body: JSON.stringify(request),
     signal: AbortSignal.timeout(25_000),
   });
-  if (!response.ok) throw new Error(`model API status ${response.status}`);
+  if (!response.ok) {
+    // The API's own error text says what is wrong (key, credit, model). It goes to the server log only.
+    const detail = await response.json?.().catch(() => null);
+    const error = new Error(`model API status ${response.status}: ${detail?.error?.message ?? 'no detail'}`);
+    error.status = response.status;
+    throw error;
+  }
   const data = await response.json();
   if (data.stop_reason !== 'end_turn') throw new Error(`model stopped: ${data.stop_reason}`);
   const text = data.content?.find((block) => block.type === 'text')?.text;
   return { items: Proposals.parse(JSON.parse(text)).items, model: request.model };
 }
+
+// A short reason that is safe to show. It never includes the message or the key.
+const REASONS = {
+  400: 'The model service refused the request. Check the account credit and the model name.',
+  401: 'The API key was rejected.',
+  403: 'The API key is not allowed to use this model.',
+  404: 'The model name was not found.',
+  429: 'The model service is rate limiting this key.',
+};
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -101,6 +116,11 @@ function send(res, status, body) {
 }
 
 export default async function handler(req, res) {
+  // Open /api/analyse in a browser to check the setup. No model call is made.
+  if (req.method === 'GET') {
+    return send(res, 200, { keySet: Boolean(process.env.ANTHROPIC_API_KEY),
+      model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL });
+  }
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
   if (!String(req.headers['content-type']).startsWith('application/json')) {
     return send(res, 415, { error: 'Send JSON.' });
@@ -120,6 +140,6 @@ export default async function handler(req, res) {
   } catch (error) {
     // Never log the message or the model's reply.
     console.error('analyse failed:', error.name === 'ZodError' || error instanceof SyntaxError ? 'invalid model output' : error.message);
-    return send(res, 502, { error: 'The model did not return a usable answer.' });
+    return send(res, 502, { error: REASONS[error.status] ?? 'The model did not return a usable answer.' });
   }
 }

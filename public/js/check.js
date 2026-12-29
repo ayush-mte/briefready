@@ -38,7 +38,9 @@ export function sentenceProblems(sentence, category, heading) {
 // Check 4: a word for this category, still there after flagged words are removed.
 export function hasCue(quote, category, heading, duty) {
   if (duty?.supplies && category === 'content') return true;
-  if (heading && heading !== 'unknown') return heading === category;
+  if (heading && heading === category) return true;
+  // A line under "Not included" must never count as something to build.
+  if (heading === 'outOfScope') return false;
   let text = quote.replace(/’/g, "'");
   for (const [pattern] of W.HINGLISH) text = text.replace(all(pattern), ' ');
   text = text.replace(all(W.VAGUE), ' ');

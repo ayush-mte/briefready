@@ -4,7 +4,8 @@ import { checkProposals, checkProposal } from './check.js';
 import { readSentences } from './rules.js';
 import { responsibility } from './who.js';
 
-export const RULES_ONLY = 'Rules-only mode: nothing is confirmed automatically';
+import { RULES_ONLY, isPickedUp } from './words.js';
+export { RULES_ONLY, isPickedUp };
 
 export function rulesOnly(original) {
   return analyse(original).map((item) => (item.status === 'confirmed'

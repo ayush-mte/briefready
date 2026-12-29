@@ -4,7 +4,7 @@ import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 import { internalDocument, clientDocument } from './documents.js';
 import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
 import { download, fillPrintArea } from './export.js';
-import { CATEGORIES, CONTEXT } from './words.js';
+import { CATEGORIES, CONTEXT, isPickedUp } from './words.js';
 import { findFlags } from './flags.js';
 import { SAMPLES } from './samples.js';
 
@@ -151,7 +151,13 @@ function renderConflicts() {
   }).filter(Boolean));
 }
 
+// Only the user can confirm in rules-only mode.
+const pickedUp = () => items.filter((item) => isPickedUp(item) && item.category && !inOpenConflict(item, conflicts));
+
 function render() {
+  const count = pickedUp().length;
+  $('confirm-picked').hidden = !count;
+  $('confirm-picked').textContent = `I have read them: confirm all ${count} picked-up points`;
   renderOriginal();
   renderFlags();
   renderItems();
@@ -247,6 +253,9 @@ for (const [name, text] of Object.entries(SAMPLES)) {
   $('samples').append(button);
 }
 $('analyse').addEventListener('click', review);
+$('confirm-picked').addEventListener('click', () => change(() => {
+  for (const item of pickedUp()) item.status = 'user';
+}));
 $('copy-brief').addEventListener('click', () => copyFrom('brief', 'copied'));
 $('copy-questions').addEventListener('click', () => copyFrom('questions', 'copied-questions'));
 for (const [boxId, name, style] of [['brief', 'brief', 'internal'], ['questions', 'questions', 'client']]) {
