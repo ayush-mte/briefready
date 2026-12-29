@@ -22,3 +22,13 @@ mark { padding: .05rem .1rem; color: inherit; }
 .card { border: 1px solid #d5dae1; border-radius: 6px; padding: .75rem; margin-bottom: .5rem; }
 blockquote { margin: .25rem 0; padding-left: .75rem; border-left: 3px solid #7b8593; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card label { font-weight: 400; font-size: .875rem; margin-top: .5rem; }
+#print-area { display: none; }
+@media print {
+  body { background: #fff; }
+  main { display: none; }
+  #print-area { display: block; overflow-wrap: anywhere; }
+  #print-area p { margin: 0; min-height: 1em; white-space: pre-wrap; }
+  #print-area.internal { font-family: ui-monospace, monospace; font-size: 10pt; }
+  #print-area.client { font-size: 12pt; }
+  #print-area.client h1, #print-area.client h2 { color: #1f4fbf; }
+}

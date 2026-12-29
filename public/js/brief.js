@@ -9,26 +9,13 @@ export function buildChecklist(items) {
     const state = list.some((item) => item.status === 'unclear') ? 'Unclear'
       : list.some(isConfirmed) ? 'Confirmed'
       : list.length ? 'Needs review' : 'Missing';
-    return { name, state };
+    return { key, name, state };
   });
 }
 
-// Builds the brief from confirmed items only, using the client's own words.
-export function buildBrief(items) {
-  const lines = ['PROJECT BRIEF (draft)', 'Lines in quotes are the client\'s words.'];
-  for (const [key, name] of CATEGORIES) {
-    lines.push('', name.toUpperCase());
-    const confirmed = items.filter((item) => item.category === key && isConfirmed(item));
-    if (!confirmed.length) lines.push('- To be confirmed');
-    for (const item of confirmed) {
-      const note = item.status === 'user' ? ' (marked confirmed by me)' : '';
-      lines.push(`- "${item.quote}"${note}`);
-    }
-  }
-  lines.push('', 'DELIVERABLES CHECKLIST');
-  const work = items.filter((item) => ['deliverables', 'features'].includes(item.category) && isConfirmed(item));
-  const quotes = [...new Set(work.map((item) => item.quote))];
-  if (!quotes.length) lines.push('[ ] To be confirmed');
-  for (const quote of quotes) lines.push(`[ ] "${quote}"`);
-  return lines.join('\n');
+export function readiness(items) {
+  const rows = buildChecklist(items);
+  const count = (state) => rows.filter((row) => row.state === state).length;
+  return `${count('Confirmed')} of ${rows.length} areas confirmed, ${count('Unclear')} unclear, ${count('Missing')} missing`
+    + (count('Needs review') ? `, ${count('Needs review')} need review` : '');
 }

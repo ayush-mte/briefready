@@ -11,12 +11,15 @@ export const CATEGORIES = [
   ['done', 'Definition of done'],
 ];
 
+// Background about the project. Shown when found, but not one of the nine requirement areas.
+export const CONTEXT = ['context', 'Audience and goal'];
+
 // Words that show a sentence is about a category.
 export const CUES = {
-  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
+  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
   content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply))\b/i,
-  timeline: /\b(deadline|timeline|milestones?|launch|deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
+  timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
@@ -62,3 +65,36 @@ export const QUESTIONS = {
   outOfScope: ['Is there anything that should not be included?', 'Should this be included or left out?'],
   general: [null, 'Could you explain what you mean?'],
 };
+
+export const CONTEXT_CUE = /\b(audience|target(?:ed)? (?:users?|customers?)|aimed at|meant for|goal|objective|purpose|so that|in order to)\b/i;
+
+// Something that exists or is finished is not necessarily work to be done.
+export const ALREADY = /\b(already|existing|currently have|we have (?:a|an|the|our) (?:logo|website|site|app|content|domain|hosting|design))\b/i;
+
+// A line such as "Features:" sets the category for the list under it.
+export const HEADINGS = [
+  ['outOfScope', /out of scope|not included|not needed|exclu/i],
+  ['done', /acceptance|definition of done/i],
+  ['revisions', /revision/i],
+  ['ownership', /approval|ownership/i],
+  ['budget', /budget|payment terms/i],
+  ['timeline', /timeline|deadline|milestone/i],
+  ['content', /content|assets/i],
+  ['features', /feature|functionality|requirements? for users/i],
+  ['deliverables', /deliverable|pages|screens/i],
+];
+
+// Common Hinglish words, each with a polite question.
+export const HINGLISH = [
+  [/\bjaldi\b/i, 'By what date do you need it?'],
+  [/\bch+[ho]ota\b/i, 'When you say small, how many pages or screens do you mean?'],
+  [/\b(?:accha|acha|achha)\b/i, 'What would make it good for you? Is there an example you like?'],
+  [/\b(?:vagera|wagera|vagairah)\b/i, 'What else should be included?'],
+  [/\bthoda\b/i, 'How much do you mean exactly?'],
+  [/\bshayad\b/i, 'Is this definitely needed?'],
+  [/\bsasta\b/i, 'What budget range do you have in mind?'],
+];
+
+// Sentences about other people's products, or about dislikes, are not requests.
+export const OTHERS = /\b(competitors?|other (?:companies|sites|websites|apps))\b/i;
+export const DISLIKE = /\b(hate|dislike|avoid|annoying)\b/i;

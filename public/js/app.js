@@ -1,7 +1,10 @@
 import { analyse } from './rules.js';
-import { buildBrief, buildChecklist, isConfirmed } from './brief.js';
-import { buildQuestions, questionText, MAX_QUESTIONS } from './questions.js';
-import { CATEGORIES } from './words.js';
+import { buildChecklist, isConfirmed, readiness } from './brief.js';
+import { buildQuestions, MAX_QUESTIONS } from './questions.js';
+import { internalDocument, clientDocument } from './documents.js';
+import { findConflicts, applyConflicts, openConflicts } from './conflicts.js';
+import { download, fillPrintArea } from './export.js';
+import { CATEGORIES, CONTEXT } from './words.js';
 import { SAMPLES } from './samples.js';
 
 const MAX_LENGTH = 10000;
@@ -10,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 
 let original = '';
 let items = [];
+let conflicts = [];
 let edited = false; // true once the user has changed anything
 
 // Creates an element. textContent means pasted text is never run as HTML.
@@ -47,7 +51,7 @@ function renderCard(item) {
   const label = make('label', 'Category');
   const select = make('select');
   if (!item.category) select.add(new Option('Choose a category', ''));
-  for (const [key, name] of CATEGORIES) select.add(new Option(name, key));
+  for (const [key, name] of [...CATEGORIES, CONTEXT]) select.add(new Option(name, key));
   select.value = item.category || '';
   select.disabled = item.locked;
   select.addEventListener('change', () => change(() => { item.category = select.value || null; }));
@@ -72,10 +76,10 @@ function renderCard(item) {
 function renderItems() {
   const box = $('items');
   box.replaceChildren();
-  const groups = [...CATEGORIES, [null, 'General (no category yet)']];
+  const groups = [...CATEGORIES, CONTEXT, [null, 'General (no category yet)']];
   for (const [key, name] of groups) {
     const list = items.filter((item) => item.category === key);
-    if (!list.length && !key) continue;
+    if (!list.length && (!key || key === CONTEXT[0])) continue;
     box.append(make('h3', name));
     if (!list.length) box.append(make('p', 'Missing: To be confirmed', 'note'));
     else box.append(...list.map(renderCard));
@@ -84,26 +88,32 @@ function renderItems() {
   $('status').textContent = `${count} confirmed, ${items.length - count} to check.`;
 }
 
-function renderChecklist() {
+function renderSummary() {
+  $('readiness').textContent = `${readiness(items)}.`;
   $('checklist').replaceChildren(...buildChecklist(items).map((row) => make('li', `${row.name}: ${row.state}`)));
+  const open = openConflicts(items, conflicts);
+  $('conflict-section').hidden = !open.length;
+  $('conflicts').replaceChildren(...open.map((c) => make('li', `${c.label}: "${c.quoteA}" and "${c.quoteB}"`)));
 }
 
 function render() {
   renderOriginal();
   renderItems();
-  renderChecklist();
+  renderSummary();
 }
 
-// True if the user has typed in the brief or the questions.
+const briefText = () => internalDocument(items, openConflicts(items, conflicts));
+const questionsText = () => clientDocument(items, openConflicts(items, conflicts));
+
+// True if the user has typed in either document.
 function hasTypedEdits() {
-  return $('brief').value !== buildBrief(items) || $('questions').value !== questionText(items);
+  return $('brief').value !== briefText() || $('questions').value !== questionsText();
 }
 
 function fillText() {
-  $('brief').value = buildBrief(items);
-  $('questions').value = questionText(items);
-  $('questions').placeholder = 'No questions from the rules. Still check the items yourself.';
-  const extra = buildQuestions(items).length - MAX_QUESTIONS;
+  $('brief').value = briefText();
+  $('questions').value = questionsText();
+  const extra = buildQuestions(items, openConflicts(items, conflicts)).length - MAX_QUESTIONS;
   $('more').textContent = extra > 0 ? `${extra} lower-priority question(s) not listed.` : '';
   $('copied').textContent = '';
   $('copied-questions').textContent = '';
@@ -138,6 +148,8 @@ function review() {
 
   original = text;
   items = analyse(original);
+  conflicts = findConflicts(items);
+  applyConflicts(items, conflicts);
   edited = false;
   render();
   fillText();
@@ -167,6 +179,13 @@ for (const [name, text] of Object.entries(SAMPLES)) {
 $('analyse').addEventListener('click', review);
 $('copy-brief').addEventListener('click', () => copyFrom('brief', 'copied'));
 $('copy-questions').addEventListener('click', () => copyFrom('questions', 'copied-questions'));
+for (const [boxId, name, style] of [['brief', 'brief', 'internal'], ['questions', 'questions', 'client']]) {
+  $(`save-${name}`).addEventListener('click', () => download(`briefready-${name}.md`, $(boxId).value));
+  $(`print-${name}`).addEventListener('click', () => {
+    fillPrintArea($('print-area'), $(boxId).value, style);
+    window.print();
+  });
+}
 $('message').addEventListener('input', () => {
   $('stale').hidden = $('results').hidden || $('message').value === original;
 });

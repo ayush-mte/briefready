@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BriefReady</title>
   <link rel="stylesheet" href="styles.css">
@@ -33,34 +34,46 @@
     <p class="note">"Confirmed" means these exact words are in the message and passed simple rules.
       It does not prove the meaning or that anything was agreed. Check each item.</p>
 
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title">Readiness</h2>
+      <p id="readiness"></p>
+      <ul id="checklist"></ul>
+    </section>
+
+    <section id="conflict-section" aria-labelledby="conflict-title" hidden>
+      <h2 id="conflict-title">Possible conflicts</h2>
+      <p class="note">To settle one, delete the wrong sentence or mark the right one as confirmed.</p>
+      <ul id="conflicts"></ul>
+    </section>
+
     <section aria-labelledby="items-title">
       <h2 id="items-title">Review</h2>
       <p id="status" role="status" tabindex="-1"></p>
       <div id="items"></div>
     </section>
 
-    <section aria-labelledby="check-title">
-      <h2 id="check-title">Checklist</h2>
-      <ul id="checklist"></ul>
-    </section>
-
     <section aria-labelledby="questions-title">
-      <h2 id="questions-title">Questions for the client</h2>
-      <label for="questions">Most important first (up to 7). Edit before sending.</label>
-      <textarea id="questions" rows="12"></textarea>
+      <h2 id="questions-title">For the client: questions</h2>
+      <label for="questions">Up to 7, most important first. Edit before sending.</label>
+      <textarea id="questions" rows="18"></textarea>
       <p id="more" class="note"></p>
       <button id="copy-questions" type="button">Copy questions</button>
+      <button id="save-questions" type="button">Download Markdown</button>
+      <button id="print-questions" type="button">Print or save PDF</button>
       <span id="copied-questions" role="status"></span>
     </section>
 
     <section aria-labelledby="brief-title">
-      <h2 id="brief-title">Editable brief</h2>
-      <label for="brief">Edit freely before copying</label>
+      <h2 id="brief-title">For you: internal brief</h2>
+      <label for="brief">Edit freely before copying. Do not send this one to the client.</label>
       <textarea id="brief" rows="22"></textarea>
       <button id="copy-brief" type="button">Copy brief</button>
+      <button id="save-brief" type="button">Download Markdown</button>
+      <button id="print-brief" type="button">Print or save PDF</button>
       <span id="copied" role="status"></span>
     </section>
   </div>
 </main>
+<div id="print-area" aria-hidden="true"></div>
 </body>
 </html>
