@@ -1,0 +1,265 @@
+BriefReady — Round 1 Submission: The Plan
+Participant: Ayush Yadav (solo entry) · Event: Call of Duty Hackathon · Date: 28/12/2026
+BriefReady turns one messy client message into an honest brief that shows what was said, what is unclear,
+and what to ask next.
+Core rule: the LLM proposes; deterministic code decides what is allowed into the Confirmed brief.
+Status: this is a plan. No product code has been written for it and no interviews have been run yet.
+1. Problem definition and evidence
+“Build a modern website quickly” leaves at least four decisions open: how many pages, what the site must do,
+who provides content and what “quickly” means. A person or an AI tool that fills these in creates a brief the
+client never agreed to.
+Evidence What it shows Limits
+iHire, US survey, January 2026: among
+2,250 workers surveyed, those with
+freelance experience named unclear
+expectations or scope as a top client
+challenge (36.1%)
+Scope clarity is a leading freelancer
+complaint
+US; respondents from iHire’s own
+database
+freelancermap Freelancer-Kompass,
+2025–26, as reported: 55% named
+unclear requirements where running
+projects get stuck
+The problem continues into delivery Read through a secondary post; mainly
+German-speaking market
+PMI Pulse of the Profession, 2018: 52%
+of completed projects had scope creep
+Scope change is common Older; not freelance-specific; not all
+caused by briefs
+Berry, Kamsties & Krieger, 2003
+(handbook)
+Readers can settle on one meaning
+without noticing others
+Requirements research, not a
+freelancer survey
+Evidence gap: we found no verified figure for how often unclear briefs cause disputes or unpaid work for Indian
+freelancers. Our interviews (section 3) can describe how it happens; they cannot measure a national rate.
+2. Target users and setting
+User Setting Need
+Solo web developer, UI/UX designer
+or content freelancer
+Requests by WhatsApp, email,
+LinkedIn or a marketplace
+Reply fast without promising what was
+never agreed
+Studio of 1–10 people One person takes the request,
+another builds it
+A shared record separating client
+statements from team assumptions
+Illustrative example, not interview data: Riya gets “Chhota sa website chahiye, jaldi” on WhatsApp. She needs
+three or four polite questions she can send back the same day.
+The user is the freelancer. The client never needs an account.
+3. Research and supporting evidence
+Done: desk research (section 1 and references) and a review of similar tools (section 9).
+Planned, not yet run: 8–10 interviews with Indian freelancers and small studios before development begins,
+covering web, design and content work. Participants must have handled a client request in the last three
+months.
+BriefReady · Round 1 · 1
+We will ask about the last unclear request, what was assumed, what it cost, how scope is recorded, which
+phrases cause confusion, whether highlighted quotes would be checked, and what they would not paste into a
+web tool. With consent we will collect anonymised real messages.
+Anonymisation: participants become P1–P10; names, contacts, client names and identifying amounts are
+removed before notes are stored.
+Analysis: each answer is tagged by problem type, channel and consequence. A change is made when at least
+three participants raise the same point, or when any one reveals a way the tool could wrongly confirm
+something.
+No interview findings are reported in this submission.
+4. Proposed solution and value proposition
+Value: see what the client actually said, and what to ask, before quoting.
+4.1 Workflow
+1. Paste the client’s messages (not your own replies). The original is preserved.
+2. Rules flag vague words and instruction-like text.
+3. The model proposes items, each with an exact quote and a value copied from that quote.
+4. Code runs the four checks below.
+5. The user sees Confirmed, Unclear, Missing and Needs Review beside the highlighted original.
+6. The user edits the brief and checklist, then copies it with up to seven prioritised questions.
+4.2 When may something be called Confirmed?
+Check Question If it fails
+1. Evidence exists Is the quote an exact span of the message? Needs Review
+2. Evidence supports the claim Is the claimed value copied from inside that quote? Needs Review
+3. Specific enough Is the surrounding sentence free of vague words, hedges,
+questions and unexpected negation?
+Unclear
+4. Eligible Does the quote contain a cue for its category, outside any
+flagged text?
+Unclear or Needs
+Review
+Example. The client writes “Build a website with payment integration.” A model that proposes “Razorpay
+integration” fails check 2, because “Razorpay” is not in the quote. “Payment integration” can pass, and the
+provider becomes a question.
+The brief prints the client’s own words, not the model’s summary. “Confirmed” means the client stated it, not
+that a contract was agreed. Users can demote an item; their own additions are labelled as their notes.
+What stays uncertain: category choice, meaning that depends on earlier conversations, sarcasm, and
+requirements the model misses. These checks are not semantic proof.
+5. Planned features
+Core: one input; highlighted original; four result states; nine-category checklist; editable brief; question list; copy
+buttons.
+The nine categories are deliverables and format; features and flows; content and assets; out of scope; timeline
+and milestones; budget and payment; revisions and change control; ownership and approval; definition of done.
+A category with no Confirmed item shows “To be confirmed”.
+BriefReady · Round 1 · 2
+Our three improvements
+Improvement User sees How it works Test and measure Known failure
+1. Support check Why an item was held
+back: “not in the
+client’s words”,
+“vague” or “negated”
+Checks 1–4 Added brand names,
+numbers and
+negations; count of
+wrongly Confirmed
+items
+Wrong category or
+meaning can pass
+2. Contradiction
+alerts
+Two quotes side by
+side and a question
+asking which applies
+Compares numbers
+with the same unit,
+dates, and a short list
+of opposites such as
+“no rush” / “urgent”
+“1-page site” with “5
+pages”; share of
+planted conflicts found
+Broader conflicts, such
+as a brochure site with
+a vendor dashboard,
+are missed
+3. Hinglish
+ambiguity flags
+(experimental)
+“jaldi” or “vagera”
+highlighted with a
+polite question
+Our own phrase list
+and matching rules
+Hinglish messages;
+share of labelled
+phrases flagged and
+false flags
+Spelling and regional
+variety; phrases are
+not academically
+sourced
+Out of scope: CRM, client portal, login, billing, database, team accounts, messaging integrations, contracts,
+mobile app, automatic sending.
+6. Technology and architecture
+Part Choice
+App Next.js App Router, TypeScript, Tailwind CSS; one page and one API route
+Model Anthropic API, server-side; model chosen by configuration after testing
+Output Structured outputs with a JSON schema, then Zod validation
+Checks Pure TypeScript functions with unit tests
+Storage None on the server beyond request processing; browser session state
+Integrations None except the model API
+Data sources The pasted text and our own word lists
+Step What happens
+1. Rules Flag vague words and instruction-like text
+2. Model Propose a quote and a value
+3. Validation Check the response against the schema
+4. Code checks Confirmed, Unclear or Needs Review
+5. Output Brief, checklist and client questions
+Missing categories are worked out by code and use fixed template questions, so the model cannot invent them.
+Temperature is not set, because current Claude models reject it; output can vary between runs.
+If the model call fails, the app shows an error and offers a clearly labelled rules-only mode: vague-word flags and
+checklist questions, with nothing marked Confirmed.
+Cost estimate: assuming 3,000 input and 1,500 output tokens per analysis (not yet measured), about $0.001 on
+Claude Haiku 5.5 or $0.021 on Claude Sonnet 5.6 at prices reported in December 2026. Latency is unmeasured;
+our target is under 15 seconds.
+BriefReady · Round 1 · 3
+Testing
+Unit tests for every check. A set of 20 hand-labelled messages: 10 for development and 10 kept unseen until the
+end. Each is labelled before running and run three times.
+We report wrongly Confirmed items (main measure), stated requirements found, label stability by category and
+quote, planted contradictions found and vague phrases flagged. Targets: no added number or name reaches
+Confirmed; at least 80% of stated requirements found. These are targets, not results.
+7. Responsible design
+• Privacy: no database, message logging or analytics on pasted text. Users are told it goes to a model
+provider and asked to remove unneeded personal details. Anthropic states its commercial retention
+policy applies to API data; flagged content may be kept up to two years. We will confirm current
+standard periods before release.
+• Indian law: most duties under the DPDP Rules 2025 are scheduled from 13 May 2027. We plan for data
+minimisation now and will recheck the date. This is not legal advice or a compliance claim.
+• Security: message treated as untrusted data; delimiters escaped; no model tools; schema validation;
+length limit; rate and spend limits.
+• Prompt injection is not solved. A fake line inside the message is real text, so quote matching alone
+would accept it. We flag instruction-like spans and bar them from Confirmed; new phrasing may pass.
+• Human oversight: sources are visible, held items explain why, and nothing is sent automatically.
+• Accessibility: labelled controls, keyboard use, visible focus, status shown in text as well as colour, phone
+layout.
+8. Development plan, roles and impact
+Code is written only within the official build window. Stages are shown as shares of that window.
+Share of window Milestone
+0–25% Schema, checks and unit tests
+25–50% API route and core screen, deployed
+50–75% Contradictions and Hinglish flags
+75–90% Held-out tests and user trials
+90–100% Documentation and demo
+This is a solo entry. Ayush Yadav is responsible for the interface, model call and checks, research and testing,
+documentation and pitch.
+If time runs short: core flow and support check first; reduce Hinglish to a short list; simplify contradictions to
+page counts and dates. Testing is not cut, and any dropped feature is reported.
+Expected impact (to be tested): fewer silent assumptions before quoting. Measures: wrongly Confirmed items,
+time from paste to copied questions, and whether trial users would send the questions.
+AI Usage Disclosure
+AI tools were used during the preparation of this submission for:
+ Research: Exploring the problem space, identifying relevant research and reviewing existing solutions.
+ Idea development: Evaluating potential features, technical approaches and product differentiation.
+ Documentation: Drafting, structuring, refining and reviewing the Round 1 submission.
+BriefReady · Round 1 · 4
+ Technical planning: Exploring architecture, validation strategies, testing approaches and responsibledesign considerations.
+The project concept, final feature selection, architectural decisions, prioritisation and submission responsibility
+remain with the participant.
+AI tools will also be used during implementation for coding assistance, debugging and documentation. Any
+significant AI-generated code or components will be reviewed, tested and documented.
+All models, APIs, libraries, templates and external resources used in the final product will be disclosed in the
+project documentation.
+The participant accepts responsibility for the accuracy, security, originality and functionality of the submitted
+work.
+9. Originality and why not just use a chat assistant?
+A good prompt can ask ChatGPT, Claude or Gemini for quotes and unknowns. The difference here is that the
+rules are enforced by code, outside the model, in the same way every time it is given the same output.
+Option Strength What the user still has to do
+Chat assistant Flexible, reads messy
+text
+Check that quotes exist and support each claim
+Freelance management tools (Bonsai,
+HoneyBook, Dubsado)
+Proposals, contracts,
+forms
+We did not find a raw-message claim check in
+the sources reviewed; not hands-on tested
+Product requirement generators (ChatPRD) Fuller documents
+from prompts
+Same: not verified either way
+BriefReady Narrow audit of one
+message
+Judge meaning and ask the client
+We are not the first. Public projects already offer quote-checked items, contradiction flags and similar flows. We
+do not claim any single part is new, and we use no code from other projects. Our aim is a stricter definition of
+“Confirmed” (the value must come from the quote, and hedges and negations hold it back), Hinglish handling,
+and published results on unseen messages.
+10. Judging map
+Criterion Points Sections
+Understanding of the problem 25 1–3
+Proposed solution 25 4–5
+Technical plan 20 6–7
+Originality 15 5 and 9
+Feasibility and scope 15 5 and 8
+BriefReady · Round 1 · 5
+11. Five-minute pitch
+Time Point
+0:00–0:40 The modern-website message: what was agreed?
+0:40–1:15 Users and evidence, with its gap
+1:15–2:00 Paste, check, edit, ask
+2:00–3:10 Planned test case: “payment integration” never becomes “Razorpay”
+3:10–3:55 Architecture and fallback
+3:55–4:30 Privacy and what we cannot verify
+4:30–5:00 How we will prove it, and our request for test users
+References
+Linked at the point of use above. iHire and PMI are original publisher pages; the freelancermap figure, DPDP
+date and API prices come through secondary pages. Berry et al. is a research handbook.
