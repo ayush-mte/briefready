@@ -44,7 +44,8 @@ message ─────────── POST /api/analyse ──► limits ►
         ◄────────── items, questions, risks, ideas
 check.js      four checks decide Confirmed / Unclear / Needs review
 conflicts.js  contradictions        flags.js  vague and Hinglish words
-who.js        who is responsible    documents.js, questions.js  brief and client questions
+who.js        who is responsible    documents.js, summary.js    the two documents
+labels.js     how definite          topics.js, questions.js     one question per topic
 ```
 
 The four checks:
@@ -53,8 +54,12 @@ The four checks:
 |---|---|---|
 | 1 | Is the quote an exact span of the message? | Needs review: "not in the client's words" |
 | 2 | Is the value copied from inside the quote? | Needs review: "not in the client's words" |
-| 3 | Is the whole sentence free of vague words, hedges, conditions, questions, history and unexpected negation? | Unclear, for example "vague" or "negated" |
+| 3 | Is the whole sentence free of vague words, questions, history and unexpected negation? | Unclear, for example "vague" or "negated" |
 | 4 | Does the quote have a cue for its category, outside flagged words? | Needs review |
+
+A qualifier does not hold a statement back. It is shown as a label (Approximate, Preferred, Conditional, Optional, Future phase, Undecided), and labelled statements are listed apart from plain confirmed ones.
+
+Client questions are built one per topic (`topics.js`), so a subject is asked about once. Some carry a suggested default for the client to approve or reject. Ordering, marketplace and booking requests also get operational questions. These are word rules: they will miss topics worded in unexpected ways.
 
 Instruction-like sentences are never confirmed. Code, not the model, works out Missing areas.
 
@@ -65,10 +70,10 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **Limit of the checks.** Code cannot tell whether a model question is already answered, or whether a risk is true. Read them before sending.
 - **Checks run in the browser** as plain functions, so they are unit tested without a model. The server only returns proposals.
 - **Structured outputs** (`output_config.format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
-- **No temperature, no tools.** Effort is `low`, `max_tokens` is 8,000.
+- **No temperature, no tools.** Effort is `low`, `max_tokens` is 16,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
-- **Failure.** A short reason is shown, then clearly labelled rules-only results. Sentences that pass the word rules are Confirmed; vague, hedged or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
+- **Failure.** A short reason is shown, then clearly labelled rules-only results. Sentences that pass the word rules are Confirmed (with any label); vague or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
 - **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
 - **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
 - Pasted text is inserted with `textContent`, under a Content Security Policy.
@@ -90,9 +95,9 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 What was checked:
 
-- `npm test`: 82 tests pass, including one for each reported bug. The model is faked in every test.
+- `npm test`: 98 tests pass, including one for each reported bug and the twelve request types in `tests/handover.test.js`. The model is faked in every test.
 - Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; no sideways scrolling after the audit fixes.
-- `node eval/run.js` (rules only, 10 development messages): 0 of 12 confirmed items wrong, 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
+- `node eval/run.js` (rules only, 10 development messages): 0 wrong among unlabelled confirmed items, 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 
 **Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
 

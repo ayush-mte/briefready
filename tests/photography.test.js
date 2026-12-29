@@ -8,8 +8,8 @@ const text = "I need a homepage and gallery. The design should be elegant and mi
   + "I would prefer WordPress, but I'm open to other platforms. I need the website completed before the end of next month.";
 const one = (category, quote) => fromModel(text, [{ category, quote, value: quote }]).find((i) => i.quote === quote);
 
-test('a preference is not confirmed', () => {
-  assert.equal(one('deliverables', 'WordPress').status, 'unclear');
+test('a preference is labelled Preferred', () => {
+  assert.ok(one('deliverables', 'WordPress').labels.includes('Preferred'));
 });
 
 test('"before the end of next month" is a timeline', () => {

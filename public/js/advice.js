@@ -1,4 +1,5 @@
 // Questions, risks and ideas. They are advice only and are never Confirmed.
+import { UNDECIDED } from './labels.js';
 const RANK = { Critical: 0, Important: 1, Optional: 2 };
 export const clean = (text) => String(text).replace(/["“”*`]/g, '').replace(/^\s*[-#•]+\s*/, '')
   .replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -27,7 +28,7 @@ export function acceptAdvice(original, data) {
   return { questions, risks: keep((data.risks || []).map(clean), String), ideas: keep((data.ideas || []).map(clean), String).slice(0, 3) };
 }
 
-export const UNDECIDED = /\b(?:(?:have not|haven['’]t|not yet)\b[^.]*?\b(?:finali[sz]ed|decided|chosen|selected|purchased)|not (?:sure|finali[sz]ed|decided)|don['’]t know|undecided|to be decided)\b/i;
+export { UNDECIDED };
 export const DATA = /\b(health\w*|patients?|medical|hipaa|gdpr|data protection|personal data|payment information|phone numbers)\b/i;
 export const JURISDICTION = /\b(indian?|gdpr|hipaa|dpdp|european|EU)\b/i;
 

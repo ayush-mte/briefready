@@ -2,6 +2,7 @@ import { splitSentences } from './split.js';
 import { quoteIsExact } from './verify.js';
 import * as W from './words.js';
 import { responsibility } from './who.js';
+import { labelsFor } from './labels.js';
 
 // heading is the category of the list the sentence sits in, 'unknown', or null.
 function classify(raw, heading) {
@@ -24,6 +25,11 @@ function classify(raw, heading) {
   }
   // Images a user uploads are a feature, not material the client must supply.
   if (categories.includes('features') && !duty?.supplies) categories = categories.filter((key) => key !== 'content');
+  for (const key of ['scale', 'communication', 'support']) {
+    if (W.EXTRA_CUES[key].test(sentence)) {
+      categories = [...categories.filter((c) => !['timeline', 'deliverables'].includes(c)), key];
+    }
+  }
   if (!categories.length && W.EXTRA_CUES.security.test(sentence)) categories = ['security'];
   if (!categories.length && /\bcoordinat/i.test(sentence)) categories = ['responsibility'];
   if (!categories.length && W.EXTRA_CUES.infrastructure.test(sentence)) categories = ['infrastructure'];
@@ -42,9 +48,6 @@ function classify(raw, heading) {
   for (const [pattern] of W.HINGLISH) found(pattern, 'Unclear Hinglish word');
   found(W.NOT_ENGLISH, 'Hindi or Hinglish wording, please read it yourself');
   for (const match of sentence.matchAll(new RegExp(W.VAGUE.source, 'gi'))) reasons.push(`Vague word: "${match[0]}"`);
-  found(W.HEDGE, 'Not definite');
-  found(W.MAY, 'Not definite');
-  found(W.CONDITION, 'Has a condition');
   found(W.PAST, 'May describe something old');
   found(W.ALREADY, 'May already exist, check if it is your work');
   found(W.OTHERS, 'About someone else, check what you are asked to build');
@@ -70,6 +73,9 @@ function headingCategory(text) {
   if (W.DOUBTFUL_HEADING.test(text)) return 'unknown';
   return match ? match[0] : null;
 }
+
+// Asking for a proposal or a reply is not a project requirement.
+const CLOSING = /^(?:please |kindly )?(?:share|send) (?:us |me )?(?:your |a )?(?:proposal|quote|quotation|estimate)\b|^(?:please )?let (?:us|me) know\b|^looking forward\b/i;
 
 const PLEASANTRY = /^(?:(?:hi|hello|hey|dear|namaste)(?:\s+(?!hope\b|how\b)[a-z]+)?\s*[,!-]\s*)?(?:(?:i\s+)?hope (?:you(?:['’]re| are)?(?: all)?(?: doing)?(?: good| well| great| fine)|(?:you|this (?:email|message)) (?:is |finds you )?(?:doing )?(?:good|well|great|fine)|all is well)|how are you(?: doing)?)\s*(?:[,.!?]+\s*|$)/i;
 const SIGN_OFF = /^(?:thanks(?: and regards| & regards)?|thank you|regards|best regards|kind regards|warm regards|best|cheers|sincerely)\b\s*/i;
@@ -111,7 +117,7 @@ export function readSentences(original) {
       start += hello[0].length;
       text = text.slice(hello[0].length);
     }
-    if (!text || W.GREETING.test(text)) continue;
+    if (!text || W.GREETING.test(text) || CLOSING.test(text)) continue;
     // "Thanks, Rahul" at the end of a line.
     const thanks = text.match(SIGN_OFF);
     if (thanks && /^[,–—-]\s*(?:[A-Z][\w.'’-]*\s*){1,3}$/.test(text.slice(thanks[0].length))) continue;
@@ -135,7 +141,7 @@ export function analyse(original) {
     const result = classify(text, heading);
     for (const category of result.categories.length ? result.categories : [null]) {
       const item = { id: items.length, start, end, quote: text, category,
-        status: result.status, reasons: [...result.reasons], locked: Boolean(result.locked), ...responsibility(text) };
+        status: result.status, labels: labelsFor(text), reasons: [...result.reasons], locked: Boolean(result.locked), ...responsibility(text) };
       if (!quoteIsExact(original, item)) {
         item.status = 'review';
         item.reasons = ['Quote does not match the original'];

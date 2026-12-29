@@ -75,7 +75,7 @@ function renderFlags() {
 function renderCard(item) {
   const card = make('div', undefined, 'card');
   const invented = item.start === -1;
-  card.append(make('strong', LABELS[item.status]));
+  card.append(make('strong', [LABELS[item.status], ...(item.labels || [])].join(' · ')));
   if (invented) card.append(make('div', 'Model suggestion. These are not the client\'s words:', 'note'));
   card.append(make('blockquote', item.quote));
   if (item.who) card.append(make('div', `Responsible: ${item.who}${item.due ? `, ${item.due}` : ''}`, 'note'));

@@ -16,11 +16,15 @@ export const CONTEXT = ['context', 'Audience and goal'];
 
 // Further areas. Shown when found; not part of the nine-row checklist.
 export const EXTRA = [
+  ['scale', 'Volume and growth'], ['communication', 'Updates and working together'], ['support', 'Support and maintenance'],
   ['technical', 'Technology'], ['integrations', 'Outside services'], ['security', 'Security and privacy'],
   ['infrastructure', 'Hosting and data'], ['responsibility', 'Who does what'],
 ];
 // A model item in these areas still needs a matching word.
 export const EXTRA_CUES = {
+  scale: /\b(concurrent|scalab\w*|expand\w*|\d[\d,]* (?:customers|users|restaurants|orders|visitors|students|members|vendors))\b/i,
+  communication: /\b(progress updates?|weekly|meetings?|check-ins?|status reports?)\b/i,
+  support: /\b(maintenance|warranty|support (?:after|for)|after[- ]launch support)\b/i,
   technical: /\b(react|vue|angular|node\.?js|wordpress|shopify|flutter|python|android|ios|frontend|backend|technology|framework)\b/i,
   integrations: /\b(payments?|razorpay|stripe|upi|sms|emails?|maps?|api|integrat\w*|notifications?|whatsapp)\b/i,
   security: /\b(secure|security|privacy|data protection|compl(?:y|iance|iant)|gdpr|hipaa|protected)\b/i,
@@ -30,11 +34,11 @@ export const EXTRA_CUES = {
 
 // Words that show a sentence is about a category.
 export const CUES = {
-  deliverables: /\b(platform|portal|system|dashboard|web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|colou?rs?|brand|style of|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog(?! posts?)|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|contact (?:us|form)|registration|register|(?:customers?|users?|visitors?) to [a-z]+|book a [a-z]+|product listings?|(?:users?|customers?|visitors?|members?|people|owners|partners|administrators) (?:can|should|must|will)|reviews?|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
+  deliverables: /\b(crm|erp|software|tool|platform|portal|system|dashboard|web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|colou?rs?|brand|style of|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
+  features: /\b((?:delivery|order|location|live|gps) tracking|log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog(?! posts?)|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|contact (?:us|form)|registration|register|(?:customers?|users?|visitors?) to [a-z]+|book a [a-z]+|product listings?|(?:users?|customers?|visitors?|members?|people|owners|partners|administrators) (?:can|should|must|will)|(?!(?:we|i|you|it|this|that|he|she)\b)[a-z]+ (?:can|should be able to|must be able to|should also be able to) (?!be\b)[a-z]+|book (?:sessions?|appointments?|classes|slots?)|pay (?:fees )?online|track (?:leads|orders|attendance|deliveries)|send (?:emails?|reminders?)|schedules?|attendance|inventory|reviews?|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
   content: /\b(\d+ products|content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
   timeline: /\b(deadline|timeline|milestones?|launch(?= (?:in|within|by|before|on|date|\d))|(?<!on )deliver(?:y|ed)? (?:by|within|date|before|in \d+)|deliver(?:y|ed)?(?= \d)|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi|end of (?:(?:this|next|the) )?(?:week|month|year)|next (?:week|month))\b/i,
-  budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
+  budget: /(?:₹|\$)\s?\d|\b\d[\d,.]*\s?(?:k|lakhs?|crores?)\b|\b(budget|rs\.? ?\d|inr|rupees|(?:the|our|total) (?:price|cost)|advance|invoice|spend|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
   done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on|demonstrated|is deployed|[\d,]+ words)\b/i,
@@ -43,7 +47,15 @@ export const CUES = {
 // Style words are specific enough when colours are named, and "use our existing X" is a clear instruction.
 const COLOUR = /\b(brown|cream|black|white|red|blue|green|yellow|orange|pink|purple|grey|gray|beige|gold|navy|teal|maroon)\b/i;
 export function settled(sentence) {
-  let text = sentence.replace(/\b(use (?:our|the)) existing\b/gi, '$1');
+  let text = sentence.replace(/\b(use (?:our|the)) existing\b/gi, '$1')
+    // A named reference and an openness to other options are not vague requirements.
+    .replace(/\bsomething (similar to|like)\b/gi, '$1')
+    .replace(/\bif there is (?:a )?better (?:option|alternative|one)\b/gi, '')
+    .replace(/\b(a few|some) (?=\d)/gi, '')
+    // "if the budget allows" is a condition on a feature, not a statement about money.
+    // "how many users" names an unknown; it is not a vague quantity.
+    .replace(/\bhow (?:many|much)\b/gi, 'how')
+    .replace(/\bif (?:the |our )?budget (?:allows|permits)\b/gi, 'if affordable');
   if (COLOUR.test(text)) text = text.replace(/\b(minimal(?:ist(?:ic)?)?|simple|clean|elegant)\b/gi, '');
   return text;
 }

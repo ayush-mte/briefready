@@ -43,7 +43,8 @@ for (const test of cases) {
     for (const item of items) {
       const label = `${item.category}|${item.quote}`;
       seen.set(label, (seen.get(label) || new Set()).add(run));
-      if (item.status !== 'confirmed') continue;
+      // A labelled statement (Optional, Approximate...) is not reported as a plain confirmed fact.
+      if (item.status !== 'confirmed' || item.labels?.length) continue;
       total.confirmed++;
       if (!test.confirmed.some((l) => matches(item, l))) {
         total.wrong++;

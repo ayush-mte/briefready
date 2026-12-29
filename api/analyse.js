@@ -68,7 +68,8 @@ Do not add names, numbers, brands or details that are not written. Do not fix sp
 One item per independent fact. A list of features gives one item per feature.
 Skip greetings and sign-offs. Return at most ${MAX_ITEMS} items. Cover every stated fact.
 Also return, in plain simple English with no markdown:
-- questions: name the thing being decided and offer choices where useful. Never ask How many exactly,
+- questions: one question per topic, never two about the same thing. Where a sensible default exists,
+  suggest it and ask for approval instead of asking who decides. Name the thing being decided. Never ask How many exactly,
   What would that look like, or for a budget, date, technology or country already written.
   At most 7 short questions for the client, only about things the message does not answer and
   that change cost, time, scope or legal duty. Approximate or preferred is already an answer. Ask about
