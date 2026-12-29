@@ -5,7 +5,7 @@ import { internalDocument, clientDocument, questionList } from './documents.js';
 import { acceptAdvice } from './advice.js';
 import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
 import { download, fillPrintArea } from './export.js';
-import { CATEGORIES, CONTEXT } from './words.js';
+import { CATEGORIES, CONTEXT, EXTRA } from './words.js';
 import { findFlags } from './flags.js';
 import { SAMPLES } from './samples.js';
 
@@ -86,7 +86,7 @@ function renderCard(item) {
   const label = make('label', 'Category');
   const select = make('select');
   if (!item.category) select.add(new Option('Choose a category', ''));
-  for (const [key, name] of [...CATEGORIES, CONTEXT]) select.add(new Option(name, key));
+  for (const [key, name] of [...CATEGORIES, CONTEXT, ...EXTRA]) select.add(new Option(name, key));
   select.value = item.category || '';
   select.disabled = item.locked;
   select.addEventListener('change', () => change(() => { item.category = select.value || null; }));
@@ -113,10 +113,10 @@ function renderCard(item) {
 function renderItems() {
   const box = $('items');
   box.replaceChildren();
-  const groups = [...CATEGORIES, CONTEXT, [null, 'General (no category yet)']];
+  const groups = [...CATEGORIES, CONTEXT, ...EXTRA, [null, 'General (no category yet)']];
   for (const [key, name] of groups) {
     const list = items.filter((item) => item.category === key);
-    if (!list.length && (!key || key === CONTEXT[0])) continue;
+    if (!list.length && !CATEGORIES.some(([k]) => k === key)) continue;
     box.append(make('h3', name));
     if (!list.length) box.append(make('p', 'Missing: To be confirmed', 'note'));
     else box.append(...list.map(renderCard));

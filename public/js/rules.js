@@ -18,6 +18,11 @@ function classify(raw, heading) {
     categories = ['content', ...(duty.due ? ['timeline'] : []),
       ...categories.filter((key) => !['deliverables', 'features', 'content', 'timeline'].includes(key))];
   }
+  // A compliance sentence is not a thing to build, unless it also asks for one.
+  if (W.EXTRA_CUES.security.test(sentence) && !W.BUILD_VERB.test(sentence)) {
+    categories = ['security', ...categories.filter((key) => !['deliverables', 'security'].includes(key))];
+  }
+  if (!categories.length && W.EXTRA_CUES.infrastructure.test(sentence)) categories = ['infrastructure'];
   if (!categories.length && W.CONTEXT_CUE.test(sentence)) categories = ['context'];
 
   if (W.INJECTION.test(sentence)) {

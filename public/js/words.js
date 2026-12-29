@@ -14,6 +14,20 @@ export const CATEGORIES = [
 // Background about the project. Shown when found, but not one of the nine requirement areas.
 export const CONTEXT = ['context', 'Audience and goal'];
 
+// Further areas. Shown when found; not part of the nine-row checklist.
+export const EXTRA = [
+  ['technical', 'Technology'], ['integrations', 'Outside services'], ['security', 'Security and privacy'],
+  ['infrastructure', 'Hosting and data'], ['responsibility', 'Who does what'],
+];
+// A model item in these areas still needs a matching word.
+export const EXTRA_CUES = {
+  technical: /\b(react|vue|angular|node\.?js|wordpress|shopify|flutter|python|android|ios|frontend|backend|technology|framework)\b/i,
+  integrations: /\b(payments?|razorpay|stripe|upi|sms|emails?|maps?|api|integrat\w*|notifications?|whatsapp)\b/i,
+  security: /\b(secure|security|privacy|data protection|compl(?:y|iance|iant)|gdpr|hipaa)\b/i,
+  infrastructure: /\b(hosting|database|server|cloud|backend|domain)\b/i,
+  responsibility: /\b(will|must|shall|coordinat\w*|handle|manage|deploy|approve|provide)\b/i,
+};
+
 // Words that show a sentence is about a category.
 export const CUES = {
   deliverables: /\b(platform|portal|system|dashboard|web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|colou?rs?|brand|style of|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,

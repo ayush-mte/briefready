@@ -36,10 +36,18 @@ export function sentenceProblems(raw, category, heading) {
   return problems;
 }
 
+// Only ", and <new subject>" starts an independent clause. "but" and "if" carry back, so they never split.
+export function clauseAround(sentence, quote) {
+  const parts = sentence.split(/,\s+and\s+(?=(?:the|we|our|i|they)\b)/i);
+  if (parts.slice(1).some((p) => /\b(it|that|this|them)\b/i.test(p))) return sentence;
+  return parts.find((p) => p.includes(quote)) ?? sentence;
+}
+
 // Check 4: a word for this category, still there after flagged words are removed.
 export function hasCue(quote, category, heading, duty) {
   if (duty?.supplies && category === 'content') return true;
   if (heading && heading === category) return true;
+  if (W.EXTRA_CUES[category]) return W.EXTRA_CUES[category].test(quote);
   // A line under "Not included" must never count as something to build.
   if (heading === 'outOfScope') return false;
   let text = quote.replace(/’/g, "'");
@@ -81,12 +89,15 @@ export function checkProposal(original, proposal, sentences = readSentences(orig
   if (duty?.supplies && ['deliverables', 'features'].includes(category)) category = 'content';
   Object.assign(base, { category }, duty);
 
-  const problems = around.flatMap((s) => sentenceProblems(s.text, category, s.heading));
+  const problems = around.flatMap((s) => sentenceProblems(clauseAround(s.text, quote), category, s.heading));
   if (problems.length) {
     return { ...base, ...span, status: 'unclear',
       tags: [...new Set(problems.map((p) => p.tag))], reasons: [...new Set(problems.map((p) => p.detail))] };
   }
-  if (!hasCue(quote, category, around[0].heading, duty)) {
+  // A feature in a list ("accounts, payment and tracking") takes its cue from the list.
+  const cue = hasCue(quote, category, around[0].heading, duty)
+    || (category === 'features' && hasCue(clauseAround(around[0].text, quote), category, around[0].heading, duty));
+  if (!cue) {
     return held('review', 'no cue for this category', 'The quote has no word that points to this category', span);
   }
   return { ...base, ...span, status: 'confirmed' };

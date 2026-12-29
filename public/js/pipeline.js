@@ -29,13 +29,22 @@ export function fromModel(original, proposals) {
   }
   // A rejected proposal must not hide a clear statement the rules found.
   const skipped = rulesOnly(original)
-    .filter((rule) => !checked.some((item) => item.status !== 'review' && item.start < rule.end && item.end > rule.start))
+    .filter((rule) => !checked.some((item) => item.status !== 'review' && item.start < rule.end && item.end > rule.start
+      // Hide a rule finding only if the model covered the same area, or the whole sentence.
+      && (item.category === rule.category || (!rule.category && item.start <= rule.start && item.end >= rule.end - 1))))
     .map((rule) => (rule.locked ? rule
       : { ...rule, reasons: [...rule.reasons, 'Found by the rules, not listed by the model'] }));
-  // The model may lower trust (approximate, preferred, undecided), never raise it.
+  // The model may lower trust, never raise it. An actor counts only if the client wrote it.
   for (const item of checked) {
-    const p = proposals.find((x) => x.quote === item.quote && x.certainty && x.certainty !== 'stated');
-    if (p && item.status === 'confirmed') Object.assign(item, { status: 'unclear', reasons: [`Client wording is ${p.certainty}`] });
+    const p = proposals.find((x) => x.quote === item.quote && x.category === item.category)
+      ?? proposals.find((x) => x.quote === item.quote);
+    if (!p || item.start < 0 || item.locked) continue;
+    if (p.actor && item.quote.includes(p.actor)) item.who = /^(i|we)$/i.test(p.actor) ? 'Client' : p.actor;
+    if (p.certainty && !['stated', 'excluded'].includes(p.certainty)) {
+      item.certainty = p.certainty;
+      if (item.status === 'confirmed') item.status = 'unclear';
+      item.reasons = [...item.reasons, `Client wording is ${p.certainty.replace('_', ' ')}`];
+    }
   }
   return [...checked, ...skipped].map((item, id) => ({ ...item, id }));
 }

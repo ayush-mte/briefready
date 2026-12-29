@@ -1,4 +1,4 @@
-import { CATEGORIES, CONTEXT } from './words.js';
+import { CATEGORIES, CONTEXT, EXTRA } from './words.js';
 import { suggestions } from './ideas.js';
 import { isConfirmed, isSupplyDate, buildChecklist } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
@@ -11,8 +11,9 @@ const NAMES = {
   deliverables: 'What to make', features: 'What it should do', content: 'Text and photos',
   outOfScope: 'Not included', timeline: 'Dates', budget: 'Money', revisions: 'Changes',
   ownership: 'Who approves', done: 'When it is finished', context: 'Who it is for',
+  ...Object.fromEntries(EXTRA),
 };
-const AREAS = [...CATEGORIES, CONTEXT].map(([key]) => [key, NAMES[key]]);
+const AREAS = [...CATEGORIES, CONTEXT, ...EXTRA].map(([key]) => [key, NAMES[key]]);
 const unique = (lines) => [...new Set(lines)];
 const plain = (text) => text.replace(/[.;,]+$/, '');
 const section = (title, lines) => (lines.length ? ['', title, ...unique(lines)] : []);
@@ -24,7 +25,11 @@ function confirmedByArea(items) {
   return AREAS.flatMap(([key, name]) => {
     const found = items.filter((i) => i.category === key && isConfirmed(i) && !listed.has(i.quote));
     found.forEach((i) => listed.add(i.quote));
-    return found.length ? [`${name}: ${unique(found.map((i) => `${plain(i.quote)}${note(i)}`)).join('. ')}`] : [];
+    const also = (i) => {
+      const other = unique(items.filter((x) => x.quote === i.quote && x.category !== key && isConfirmed(x)).map((x) => NAMES[x.category]));
+      return other.length ? ` (also: ${other.join(', ')})` : '';
+    };
+    return found.length ? [`${name}: ${unique(found.map((i) => `${plain(i.quote)}${note(i)}${also(i)}`)).join('. ')}`] : [];
   });
 }
 
@@ -33,7 +38,7 @@ function confirmedByArea(items) {
 export function internalDocument(items, conflicts = [], extras = {}) {
   // Points already under FIX THESE FIRST are not repeated.
   const loose = (i) => i.status === 'review' && !i.category && !i.locked && i.start >= 0;
-  const open = items.filter((i) => ['unclear', 'review'].includes(i.status) && !loose(i) && !UNDECIDED.test(i.quote)
+  const open = items.filter((i) => !i.certainty && ['unclear', 'review'].includes(i.status) && !loose(i) && !UNDECIDED.test(i.quote)
     && !(i.reasons.length && i.reasons.every((r) => r.startsWith('Possible conflict'))));
   const unclear = unique(open.map((i) => i.quote)).map((quote) => {
     const same = open.filter((i) => i.quote === quote);
@@ -46,7 +51,7 @@ export function internalDocument(items, conflicts = [], extras = {}) {
   const duties = items.filter((i) => i.who && i.status !== 'superseded')
     .map((i) => `${i.who}${i.due ? `, ${i.due}` : ''}: ${plain(i.quote)}`);
   const live = items.filter((i) => i.start >= 0 && !i.locked && i.status !== 'superseded');
-  const undecided = live.filter((i) => UNDECIDED.test(i.quote)).map((i) => plain(i.quote));
+  const undecided = live.filter((i) => i.certainty === 'undecided' || UNDECIDED.test(i.quote)).map((i) => plain(i.quote));
   for (const i of live) {
     const team = i.quote.match(/\b(?:the )?(?:development team|developers?) (?:must|will|should) [^.;]+/i);
     if (team) duties.push(`You: ${team[0]}`);
@@ -60,6 +65,9 @@ export function internalDocument(items, conflicts = [], extras = {}) {
     ready ? 'No unclear points found. Check the missing list before you start.' : 'Not ready to start. Sort out the points below first.',
     ...section('FIX THESE FIRST', conflicts.map((c) => `Two answers about ${c.label}: ${plain(c.a.quote)}${c.a.start === c.b.start ? '' : ` / ${plain(c.b.quote)}`}`)),
     ...section('CLEAR', confirmedByArea(items)),
+    ...section('STATED WITH A QUALIFIER', live.filter((i) => i.certainty && !['historical', 'possible_future', 'undecided'].includes(i.certainty))
+      .map((i) => `${plain(i.quote)} (${i.certainty})`)),
+    ...section('BACKGROUND, NOT A REQUIREMENT', live.filter((i) => ['historical', 'possible_future'].includes(i.certainty)).map((i) => plain(i.quote))),
     ...section('NOT CLEAR YET', unclear),
     ...section('UNDECIDED', undecided),
     ...section('ALSO SAID', items.filter(loose).map((i) => plain(i.quote))),
@@ -74,7 +82,8 @@ export function internalDocument(items, conflicts = [], extras = {}) {
 // For the client.
 export function questionList(items, conflicts = [], advice = null) {
   const own = buildQuestions(items, conflicts);
-  if (!advice?.questions.length) return own;
+  // With the model, no fixed template is used, even if it asks nothing.
+  if (!advice) return own;
   // Conflicts found by code stay first; the model writes the rest.
   const clashes = own.filter((q) => /two different things|two answers/.test(q.text));
   return [...clashes, ...advice.questions];

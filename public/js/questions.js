@@ -5,7 +5,7 @@ import { UNDECIDED, HEALTH } from './advice.js';
 
 // Approximately or preferably is already an answer, so it is not asked back.
 const answered = (item) => item.reasons?.length
-  && item.reasons.every((r) => /^Not definite: "(?:approximately|approx|around|roughly|about|preferably|prefer(?:red)?|ideally)"$/i.test(r));
+  && item.reasons.every((r) => r.startsWith('May describe something old') || /^Not definite: "(?:approximately|approx|around|roughly|about|preferably|prefer(?:red)?|ideally)"$/i.test(r));
 
 export const MAX_QUESTIONS = 7;
 

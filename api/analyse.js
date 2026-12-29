@@ -2,13 +2,14 @@
 // what is Confirmed: public/js/check.js does that.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { CATEGORIES, CONTEXT } from '../public/js/words.js';
+import { CATEGORIES, CONTEXT, EXTRA } from '../public/js/words.js';
 
 export const MAX_LENGTH = 10000;
 export const MAX_TOKENS = 8000; // includes any thinking the model does
 const MAX_ITEMS = 60;
+const CERTAINTY = ['stated', 'approximate', 'preferred', 'conditional', 'undecided', 'excluded', 'historical', 'possible_future'];
 const DEFAULT_MODEL = 'claude-haiku-5-5';
-const KEYS = [...CATEGORIES, CONTEXT].map(([key]) => key);
+const KEYS = [...CATEGORIES, CONTEXT, ...EXTRA].map(([key]) => key);
 
 // Sent to the API. It does not enforce array or string lengths, so Zod does.
 const SCHEMA = {
@@ -22,9 +23,10 @@ const SCHEMA = {
           category: { type: 'string', enum: KEYS },
           quote: { type: 'string' },
           value: { type: 'string' },
-          certainty: { type: 'string', enum: ['stated', 'approximate', 'preferred', 'undecided'] },
+          certainty: { type: 'string', enum: CERTAINTY },
+          actor: { type: 'string' },
         },
-        required: ['category', 'quote', 'value', 'certainty'],
+        required: ['category', 'quote', 'value', 'certainty', 'actor'],
         additionalProperties: false,
       },
     },
@@ -43,7 +45,8 @@ const Proposals = z.object({
     category: z.enum(KEYS),
     quote: z.string().min(1).max(600),
     value: z.string().max(300),
-    certainty: z.enum(['stated', 'approximate', 'preferred', 'undecided']).optional(),
+    certainty: z.enum(CERTAINTY).optional(),
+    actor: z.string().max(100).optional(),
   }).strict()).max(MAX_ITEMS),
   // Lengths are trimmed in public/js/advice.js, so one long line cannot sink the whole reply.
   questions: z.array(z.object({ text: z.string(), why: z.string(),
@@ -59,7 +62,10 @@ Return items. For each:
 - quote: an exact, character-for-character span of the message.
 - value: the requirement itself, copied exactly from inside the quote.
 Do not add names, numbers, brands or details that are not written. Do not fix spelling or translate.
-- certainty: stated, approximate, preferred or undecided, as the client worded it.
+- certainty: one of ${CERTAINTY.join(', ')}, judged for this clause only. A qualifier on one clause
+  never applies to another. historical describes the past; possible_future is not a current request.
+- actor: who does it, copied from the quote (for example Rahul, We, I, development team), or empty.
+One item per independent fact. A list of features gives one item per feature.
 Skip greetings and sign-offs. Return at most ${MAX_ITEMS} items. Cover every stated fact.
 Also return, in plain simple English with no markdown:
 - questions: at most 7 short questions for the client, only about things the message does not answer and
