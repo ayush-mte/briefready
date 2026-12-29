@@ -41,7 +41,7 @@ The latest version has a "Words to clarify" section after a review and a privacy
 ```
 Browser                                   Vercel function api/analyse.js
 message ─────────── POST /api/analyse ──► limits ► Anthropic API (structured output) ► Zod
-        ◄────────── proposals {category, quote, value}
+        ◄────────── items, questions, risks, ideas
 check.js      four checks decide Confirmed / Unclear / Needs review
 conflicts.js  contradictions        flags.js  vague and Hinglish words
 who.js        who is responsible    documents.js, questions.js  brief and client questions
@@ -60,7 +60,9 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 ## Main technical decisions
 
-- **The model only proposes.** It returns no status, and extra fields are rejected.
+- **The model only proposes.** It returns requirements (category, quote, value, certainty), questions with reasons, risks and ideas. It returns no status, and extra fields are rejected. Questions, risks and ideas are never Confirmed; `advice.js` removes duplicates, markdown and unwritten numbers. Code also raises its own data protection, budget and timeline risks.
+- **No second "already answered" call.** It was not added because no real-model test can yet show that it helps.
+- **Limit of the checks.** Code cannot tell whether a model question is already answered, or whether a risk is true. Read them before sending.
 - **Checks run in the browser** as plain functions, so they are unit tested without a model. The server only returns proposals.
 - **Structured outputs** (`output_config.format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
 - **No temperature, no tools.** Effort is `low`, `max_tokens` is 8,000.
@@ -88,11 +90,13 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 What was checked:
 
-- `npm test`: 58 tests pass, including one for each reported bug. The model is faked in every test.
+- `npm test`: 64 tests pass, including one for each reported bug. The model is faked in every test.
 - Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; no sideways scrolling after the audit fixes.
 - `node eval/run.js` (rules only, 10 development messages): 0 of 12 confirmed items wrong, 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 
 **Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
+
+To read full outputs for five project types: `ANTHROPIC_API_KEY=your-key node eval/try.js`. This has not been run with the real model.
 
 To measure the model:
 
@@ -140,4 +144,4 @@ Run the unseen test set and user trials, add client answers back into a review, 
 
 **Ayush Yadav (solo):** problem research and Round 1 plan, scope and priority decisions including the Round 2 specification and bug list, repository and deployment.
 
-**Claude (Anthropic),** an AI assistant, wrote the application code, tests, development test messages and draft documentation at the participant's direction, and ran the checks above. AI tools were also used for Round 1 research and drafting. No code was taken from other BriefReady projects.
+**Claude (Anthropic),** an AI assistant, also added the model questions, risks and ideas, the rules-mode fixes and their tests. It wrote the application code, tests, development test messages and draft documentation at the participant's direction, and ran the checks above. AI tools were also used for Round 1 research and drafting. No code was taken from other BriefReady projects.
