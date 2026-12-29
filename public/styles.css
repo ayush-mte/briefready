@@ -12,7 +12,7 @@ button.main { background: #1f4fbf; color: #fff; width: 100%; margin-top: .75rem;
 :focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
 .note { font-size: .875rem; color: #4b5563; }
 #error { color: #a11212; font-weight: 600; }
-#stale { border: 2px solid #b45309; padding: .5rem; border-radius: 6px; }
+#rules-only, #stale { border: 2px solid #b45309; padding: .5rem; border-radius: 6px; }
 #original { white-space: pre-wrap; overflow-wrap: anywhere; }
 mark { padding: .05rem .1rem; color: inherit; }
 .confirmed, .user { background: #d9f2df; border-bottom: 2px solid #1d7a3a; }

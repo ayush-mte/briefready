@@ -1,4 +1,4 @@
-import { analyse } from './rules.js';
+import { rulesOnly, fromModel, requestProposals } from './pipeline.js';
 import { buildChecklist, isConfirmed, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 import { internalDocument, clientDocument } from './documents.js';
@@ -28,7 +28,7 @@ function renderOriginal() {
   const box = $('original');
   box.replaceChildren();
   const spans = new Map();
-  for (const item of items) {
+  for (const item of items.filter((i) => i.start >= 0)) {
     const list = spans.get(item.start) || [];
     spans.set(item.start, [...list, item]);
   }
@@ -132,7 +132,7 @@ function change(action) {
   $('status').focus(); // keeps keyboard users in the review list
 }
 
-function review() {
+async function review() {
   const text = $('message').value;
   $('error').textContent = '';
   if (!text.trim()) {
@@ -146,15 +146,28 @@ function review() {
   const typed = !$('results').hidden && hasTypedEdits();
   if ((edited || typed) && !confirm('Reviewing again replaces your edits. Continue?')) return;
 
+  const button = $('analyse');
+  button.disabled = true;
+  button.textContent = 'Reviewing...';
+  let proposals = null;
+  try {
+    proposals = (await requestProposals(text)).items;
+  } catch (error) {
+    $('error').textContent = `${error.message} Showing rules-only results instead.`;
+  }
+  button.disabled = false;
+  button.textContent = 'Review request';
+
   original = text;
-  items = analyse(original);
+  $('rules-only').hidden = proposals !== null;
+  items = proposals ? fromModel(original, proposals) : rulesOnly(original);
   conflicts = findConflicts(items);
   applyConflicts(items, conflicts);
   edited = false;
   render();
   fillText();
   $('results').hidden = false;
-  $('stale').hidden = true;
+  $('stale').hidden = $('message').value === original;
 }
 
 async function copyFrom(boxId, messageId) {
