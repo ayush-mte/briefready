@@ -11,38 +11,38 @@ const DEFAULT_MODEL = 'gemini-3.8-flash';
 const KEYS = [...CATEGORIES, CONTEXT, ...EXTRA].map(([key]) => key);
 
 const SCHEMA = {
-  type: 'OBJECT',
+  type: 'object',
   properties: {
     items: {
-      type: 'ARRAY',
+      type: 'array',
       items: {
-        type: 'OBJECT',
+        type: 'object',
         properties: {
-          category: { type: 'STRING', enum: KEYS },
-          quote: { type: 'STRING' },
-          value: { type: 'STRING' },
-          certainty: { type: 'STRING', enum: CERTAINTY },
-          actor: { type: 'STRING' },
+          category: { type: 'string', enum: KEYS },
+          quote: { type: 'string' },
+          value: { type: 'string' },
+          certainty: { type: 'string', enum: CERTAINTY },
+          actor: { type: 'string' },
         },
         required: ['category', 'quote', 'value', 'certainty', 'actor'],
         propertyOrdering: ['category', 'quote', 'value', 'certainty', 'actor'],
       },
     },
     questions: {
-      type: 'ARRAY',
+      type: 'array',
       items: {
-        type: 'OBJECT',
+        type: 'object',
         properties: {
-          text: { type: 'STRING' },
-          why: { type: 'STRING' },
-          priority: { type: 'STRING', enum: ['Critical', 'Important', 'Optional'] },
+          text: { type: 'string' },
+          why: { type: 'string' },
+          priority: { type: 'string', enum: ['Critical', 'Important', 'Optional'] },
         },
         required: ['text', 'why', 'priority'],
         propertyOrdering: ['text', 'why', 'priority'],
       },
     },
-    risks: { type: 'ARRAY', items: { type: 'STRING' } },
-    ideas: { type: 'ARRAY', items: { type: 'STRING' } },
+    risks: { type: 'array', items: { type: 'string' } },
+    ideas: { type: 'array', items: { type: 'string' } },
   },
   required: ['items', 'questions', 'risks', 'ideas'],
   propertyOrdering: ['items', 'questions', 'risks', 'ideas'],
@@ -117,35 +117,29 @@ export function buildRequest(message, model = process.env.GEMINI_MODEL || DEFAUL
   const tag = `client-message-${randomUUID()}`;
   return {
     model,
-    contents: [{
-      role: 'user',
-      parts: [{ text: `The client message is between <${tag}> tags.\\n<${tag}>\\n${message}\\n</${tag}>` }],
-    }],
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    generationConfig: {
-      maxOutputTokens: MAX_TOKENS,
-      responseMimeType: 'application/json',
-      responseJsonSchema: SCHEMA,
-      thinkingConfig: { thinkingLevel: 'LOW' },
+    store: false,
+    input: `The client message is between <${tag}> tags.\\n<${tag}>\\n${message}\\n</${tag}>`,
+    system_instruction: SYSTEM,
+    generation_config: {
+      max_output_tokens: MAX_TOKENS,
+      thinking_level: 'low',
+    },
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: SCHEMA,
     },
   };
 }
 
 export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL) {
   const request = buildRequest(message, model);
-  const response = await fetcher(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(request.model)}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: request.contents,
-        systemInstruction: request.systemInstruction,
-        generationConfig: request.generationConfig,
-      }),
-      signal: AbortSignal.timeout(55_000),
-    },
-  );
+  const response = await fetcher('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(55_000),
+  });
   if (!response.ok) {
     const detail = await response.json?.().catch(() => null);
     const error = new Error(`Gemini API status ${response.status}: ${detail?.error?.message ?? 'no detail'}`);
@@ -153,18 +147,21 @@ export async function propose(message, key, fetcher = fetch, model = process.env
     throw error;
   }
   const data = await response.json();
-  const candidate = data.candidates?.[0];
-  if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
-    throw new Error(`Gemini stopped: ${candidate.finishReason}`);
-  }
-  const text = candidate?.content?.parts?.map((part) => part.text || '').join('').trim();
-  if (!text) throw new Error('Gemini returned no text');
+  if (data.status !== 'completed') throw new Error(`Gemini interaction status: ${data.status || 'unknown'}`);
+  const text = (data.steps || [])
+    .filter((step) => step.type === 'model_output')
+    .flatMap((step) => step.content || [])
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text || '')
+    .join('')
+    .trim();
+  if (!text) throw new Error('Gemini returned no model output');
   const reply = Proposals.parse(JSON.parse(text));
   return {
     ...reply,
     items: reply.items.slice(0, MAX_ITEMS),
-    model: request.model,
-    usage: data.usageMetadata ?? null,
+    model: data.model || request.model,
+    usage: data.usage ?? null,
     provider: 'google-gemini',
   };
 }
