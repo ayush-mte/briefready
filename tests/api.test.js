@@ -22,15 +22,15 @@ async function call(body, headers = {}, method = 'POST') {
   await handler({ method, body, headers: { 'content-type': 'application/json', ...headers } }, res);
   return res;
 }
-beforeEach(() => { resetLimit(); delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; });
+beforeEach(() => { resetLimit(); delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; process.env.GEMINI_PROJECT_ID = 'test-project'; });
 
 test('request: Gemini model, structured JSON output, low thinking', () => {
   const request = buildRequest('hello');
   assert.equal(request.model, 'gemini-3.8-flash');
   assert.equal(request.generation_config.max_output_tokens, MAX_TOKENS);
-  assert.equal(request.response_format.mime_type, 'application/json');
+  assert.equal(request.response_format[0].mime_type, 'application/json');
   assert.equal(request.generation_config.thinking_level, 'low');
-  assert.ok(request.response_format.schema);
+  assert.ok(request.response_format[0].schema);
   process.env.GEMINI_MODEL = 'another-model';
   assert.equal(buildRequest('hello').model, 'another-model');
 });
@@ -78,9 +78,9 @@ test('route: rate limit, safe error and no API key disclosure', async (t) => {
 
 test('setup check identifies Gemini config without revealing key', async () => {
   assert.deepEqual((await call(undefined, {}, 'GET')).body, {
-    provider: 'google-gemini', keySet: false, model: 'gemini-3.8-flash',
+    provider: 'google-gemini', keySet: false, projectSet: true, model: 'gemini-3.8-flash',
   });
   process.env.GEMINI_API_KEY = 'secret-key';
   const res = await call(undefined, {}, 'GET');
-  assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, model: 'gemini-3.8-flash' });
+  assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, projectSet: true, model: 'gemini-3.8-flash' });
 });

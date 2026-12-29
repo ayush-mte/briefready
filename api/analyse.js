@@ -8,6 +8,7 @@ export const MAX_TOKENS = 16000;
 const MAX_ITEMS = 150;
 const CERTAINTY = ['stated', 'approximate', 'preferred', 'conditional', 'undecided', 'excluded', 'historical', 'possible_future'];
 const DEFAULT_MODEL = 'gemini-3.8-flash';
+const PROJECT_ID = () => process.env.GEMINI_PROJECT_ID;
 const KEYS = [...CATEGORIES, CONTEXT, ...EXTRA].map(([key]) => key);
 
 const SCHEMA = {
@@ -118,23 +119,25 @@ export function buildRequest(message, model = process.env.GEMINI_MODEL || DEFAUL
   return {
     model,
     store: false,
-    input: `The client message is between <${tag}> tags.\\n<${tag}>\\n${message}\\n</${tag}>`,
+    input: `The client message is between <${tag}> tags.\n<${tag}>\n${message}\n</${tag}>`,
     system_instruction: SYSTEM,
     generation_config: {
       max_output_tokens: MAX_TOKENS,
       thinking_level: 'low',
     },
-    response_format: {
+    response_format: [{
       type: 'text',
       mime_type: 'application/json',
       schema: SCHEMA,
-    },
+    }],
   };
 }
 
-export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL) {
+export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, projectId = PROJECT_ID()) {
+  if (!projectId) throw new Error('GEMINI_PROJECT_ID is not configured');
   const request = buildRequest(message, model);
-  const response = await fetcher('https://generativelanguage.googleapis.com/v1beta/interactions', {
+  const endpoint = `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/locations/global/interactions`;
+  const response = await fetcher(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify(request),
@@ -186,6 +189,7 @@ export default async function handler(req, res) {
     return send(res, 200, {
       provider: 'google-gemini',
       keySet: Boolean(process.env.GEMINI_API_KEY),
+      projectSet: Boolean(PROJECT_ID()),
       model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
     });
   }
@@ -199,7 +203,7 @@ export default async function handler(req, res) {
     return send(res, 413, { error: `The message is too long (limit ${MAX_LENGTH} characters).` });
   }
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return send(res, 503, { error: 'The model is not set up on this server.' });
+  if (!key || !PROJECT_ID()) return send(res, 503, { error: 'Gemini is not fully configured on this server. Check the API key and project ID.' });
   const ip = req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0];
   if (!allow(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
   try {

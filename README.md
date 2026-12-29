@@ -26,11 +26,12 @@ Without a key the app runs in rules-only mode: sentences that pass the word-rule
 |---|---|
 | `GEMINI_API_KEY` | Required for the model. Server only; never sent to the browser. |
 | `GEMINI_MODEL` | Model ID. Set it to `gemini-3.8-flash` (also the default). |
+| `GEMINI_PROJECT_ID` | Required Google Cloud project ID for the Gemini Interactions endpoint. |
 
 ## Deploy (Vercel)
 
 1. Project Settings, General: **Root Directory** must be empty (the repository root), Framework Preset "Other".
-2. Settings, Environment Variables: add `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.8-flash`.
+2. Settings, Environment Variables: add `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`, and `GEMINI_PROJECT_ID` (the Google Cloud project ID linked to the AI Studio API key).
 3. Push to `main`, or redeploy. Environment variable changes need a new deployment.
 4. Review your Google AI Studio usage and quotas. The app's rate limit is not a spend limit. The app's rate limit is not a spend limit.
 
@@ -74,7 +75,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **No temperature, no tools.** Effort is `low`, `max_output_tokens` is 16,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
-- **Failure.** If no model is set up, the page shows the word-rule results marked "Automatic draft". If a model call fails, the page says so and offers Try again; earlier results stay on screen. Sentences that pass the word rules are Confirmed (with any label); vague or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
+- **Failure.** If no model is set up, the page shows the word-rule results marked "Automatic draft". If a model call fails, the page says so and offers Try again; earlier results stay on screen. Sentences that pass the word rules are Confirmed (with any label); vague or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key and project ID are configured (no model call, neither secret is shown).
 - **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
 - **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
 - Pasted text is inserted with `textContent`, under a Content Security Policy.
