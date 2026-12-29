@@ -1,5 +1,5 @@
-import { HINGLISH } from './words.js';
-import { isConfirmed } from './brief.js';
+import { HINGLISH, VAGUE, vagueQuestion } from './words.js';
+import { isConfirmed, isSupplyDate } from './brief.js';
 
 export const MAX_QUESTIONS = 7;
 
@@ -39,12 +39,15 @@ export function buildQuestions(items, conflicts = []) {
   // Words already shown in a conflict question are not asked about again.
   const inConflict = (quote) => conflicts.some((c) => c.a.quote.includes(quote) || c.b.quote.includes(quote));
   for (const [category, priority, missing, clarify, choices = []] of PLAN) {
-    const list = items.filter((item) => item.category === category);
+    // A date for the client to send something is not the project deadline.
+    const list = items.filter((item) => item.category === category && !isSupplyDate(item));
     const unclear = list.filter((item) => item.status === 'unclear');
     const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote) && !inConflict(quote));
     if (quotes.length) {
       quotes.forEach((quote) => asked.add(quote));
-      const hints = HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q);
+      const vague = quotes.flatMap((q) => [...q.matchAll(new RegExp(VAGUE.source, 'gi'))]).map((m) => vagueQuestion(m[0]));
+      const hints = [...new Set([...HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q),
+        ...vague])];
       const quoted = quotes.map((q) => `"${q}"`).join(' and ');
       questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
     } else if (missing && !list.some(isConfirmed) && !conflicts.some((c) => c.category === category)) {

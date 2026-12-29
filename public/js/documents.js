@@ -1,5 +1,5 @@
 import { CATEGORIES, CONTEXT } from './words.js';
-import { isConfirmed, readiness } from './brief.js';
+import { isConfirmed, isSupplyDate, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 
 const held = (item) => {
@@ -8,7 +8,7 @@ const held = (item) => {
     ? `- Model suggestion that is NOT in the client's message: ${item.quote} (${why})`
     : `- "${item.quote}" (${why})`;
 };
-const quoted = (item) => `- "${item.quote}"${item.status === 'user' ? ' (marked confirmed by me)' : ''}`;
+const quoted = (item) => `- "${item.quote}"${item.status === 'user' ? ' (marked confirmed by me)' : ''}${isSupplyDate(item) ? ' (date for the client to send material, not the project deadline)' : ''}`;
 const unique = (lines) => [...new Set(lines)];
 const orNone = (lines, none = '- To be confirmed') => (lines.length ? unique(lines) : [none]);
 
@@ -24,6 +24,9 @@ export function internalDocument(items, conflicts = []) {
     '', '## Confirmed requirements',
   ];
   for (const [key, name] of CATEGORIES) lines.push('', `### ${name}`, ...orNone(confirmed(key)));
+  const duties = items.filter((i) => i.who && i.status !== 'superseded').map((i) =>
+    `- ${i.who}${i.due ? `, ${i.due}` : ''}: "${i.quote}"${isConfirmed(i) ? '' : ' (not confirmed)'}`);
+  lines.push('', '## Who is responsible', ...orNone(duties));
   lines.push('', '## Unclear (not agreed)', ...orNone(byStatus('unclear'), '- None found by the rules'));
   lines.push('', '## Possible conflicts', ...orNone(
     conflicts.map((c) => `- ${c.label}: "${c.a.quote}"${c.a.start === c.b.start ? '' : ` / "${c.b.quote}"`}`), '- None found by the rules'));

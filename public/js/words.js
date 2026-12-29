@@ -17,8 +17,8 @@ export const CONTEXT = ['context', 'Audience and goal'];
 // Words that show a sentence is about a category.
 export const CUES = {
   deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
-  content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply))\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
+  content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
   timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
@@ -101,3 +101,14 @@ export const HINGLISH = [
 // Sentences about other people's products, or about dislikes, are not requests.
 export const OTHERS = /\b(competitors?|other (?:companies|sites|websites|apps))\b/i;
 export const DISLIKE = /\b(hate|dislike|avoid|annoying)\b/i;
+
+// A question for each kind of vague word. The last one is the fallback.
+export const VAGUE_QUESTIONS = [
+  [/^modern$/i, 'What does "modern" mean to you? Is there a website you like the look of?'],
+  [/^(?:quick(?:ly)?|soon|asap|urgent(?:ly)?|no rush)$/i, 'By what exact date do you need it?'],
+  [/^(?:simple|clean|basic|standard)$/i, 'What should be included, and what can be left out?'],
+  [/^(?:some|few|several|many)$/i, 'How many exactly?'],
+  [/^(?:stuff|something|and so on|etc)$/i, 'What else should be included?'],
+  [/./, 'What would that look like? Is there an example you like?'],
+];
+export const vagueQuestion = (word) => VAGUE_QUESTIONS.find(([pattern]) => pattern.test(word))[1];

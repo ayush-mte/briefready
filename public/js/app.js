@@ -76,6 +76,7 @@ function renderCard(item) {
   card.append(make('strong', LABELS[item.status]));
   if (invented) card.append(make('div', 'Model suggestion. These are not the client\'s words:', 'note'));
   card.append(make('blockquote', item.quote));
+  if (item.who) card.append(make('div', `Responsible: ${item.who}${item.due ? `, ${item.due}` : ''}`, 'note'));
   if (item.tags?.length) card.append(make('div', `Held: ${item.tags.join(', ')}`, 'held'));
   if (item.value && item.value !== item.quote) card.append(make('div', `Model read this as: ${item.value}`, 'note'));
   if (item.reasons.length) card.append(make('div', item.reasons.join('. '), 'note'));

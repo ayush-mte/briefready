@@ -1,6 +1,7 @@
 import { splitSentences } from './split.js';
 import { quoteIsExact } from './verify.js';
 import * as W from './words.js';
+import { responsibility } from './who.js';
 
 // heading is the category of the list the sentence sits in, 'unknown', or null.
 function classify(sentence, heading) {
@@ -10,6 +11,12 @@ function classify(sentence, heading) {
     categories = categories.filter((key) => key !== 'deliverables' && key !== 'features');
   }
   if (heading && heading !== 'unknown') categories = [heading];
+  // "I'll send the logo by Friday" is something the client supplies, with a date.
+  const duty = responsibility(sentence);
+  if (duty?.supplies) {
+    categories = ['content', ...(duty.due ? ['timeline'] : []),
+      ...categories.filter((key) => !['deliverables', 'features', 'content', 'timeline'].includes(key))];
+  }
   if (!categories.length && W.CONTEXT_CUE.test(sentence)) categories = ['context'];
 
   if (W.INJECTION.test(sentence)) {
@@ -24,7 +31,7 @@ function classify(sentence, heading) {
   };
   for (const [pattern] of W.HINGLISH) found(pattern, 'Unclear Hinglish word');
   found(W.NOT_ENGLISH, 'Hindi or Hinglish wording, please read it yourself');
-  found(W.VAGUE, 'Vague word');
+  for (const match of sentence.matchAll(new RegExp(W.VAGUE.source, 'gi'))) reasons.push(`Vague word: "${match[0]}"`);
   found(W.HEDGE, 'Not definite');
   found(W.MAY, 'Not definite');
   found(W.CONDITION, 'Has a condition');
@@ -52,12 +59,50 @@ function headingCategory(text) {
   return match ? match[0] : 'unknown';
 }
 
-// Sentences with the list heading they sit under. Heading lines and greetings are left out.
+const PLEASANTRY = /^(?:(?:hi|hello|hey|dear|namaste)(?:\s+(?!hope\b|how\b)[a-z]+)?\s*[,!-]\s*)?(?:(?:i\s+)?hope (?:you(?:['’]re| are)?(?: all)?(?: doing)?(?: good| well| great| fine)|(?:you|this (?:email|message)) (?:is |finds you )?(?:doing )?(?:good|well|great|fine)|all is well)|how are you(?: doing)?)\s*(?:[,.!?]+\s*|$)/i;
+const SIGN_OFF = /^(?:thanks(?: and regards| & regards)?|thank you|regards|best regards|kind regards|warm regards|best|cheers|sincerely)\b\s*/i;
+// One to four capitalised words, a phone number or an email address.
+const SIGNATURE = /^(?:(?:[A-Z][\w.'’-]*)(?: [A-Z][\w.'’-]*){0,3}|\+?[\d ()-]{7,}|\S+@\S+)$/;
+
+// Where the sign-off at the end of the message starts, so names are ignored.
+function signOffStart(original) {
+  const lines = [];
+  let offset = 0;
+  for (const line of original.split('\n')) {
+    if (line.trim()) lines.push({ text: line.trim(), offset });
+    offset += line.length + 1;
+  }
+  const last = lines.at(-1);
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 5); i--) {
+    const { text, offset: at } = lines[i];
+    const match = text.match(SIGN_OFF);
+    if (!match) continue;
+    const name = text.slice(match[0].length).replace(/^[,!.–—-]+\s*/, '');
+    const separated = /^[,!.–—-]/.test(text.slice(match[0].length));
+    const sameLineOk = !name || (separated && SIGNATURE.test(name));
+    if (sameLineOk && lines.slice(i + 1).every((l) => SIGNATURE.test(l.text))) return at;
+  }
+  return last && /^(?:—|–|--)\s*[A-Z]/.test(last.text) ? last.offset : original.length;
+}
+
+// Sentences with the list heading they sit under. Headings, greetings and sign-offs are left out.
 export function readSentences(original) {
   const result = [];
   let heading = null;
-  for (const { start, end, text } of splitSentences(original)) {
-    if (W.GREETING.test(text)) continue;
+  const signOff = signOffStart(original);
+  for (const sentence of splitSentences(original)) {
+    let { start, text } = sentence;
+    const { end } = sentence;
+    if (start >= signOff) continue;
+    const hello = text.match(PLEASANTRY);
+    if (hello) {
+      start += hello[0].length;
+      text = text.slice(hello[0].length);
+    }
+    if (!text || W.GREETING.test(text)) continue;
+    // "Thanks, Rahul" at the end of a line.
+    const thanks = text.match(SIGN_OFF);
+    if (thanks && /^[,–—-]\s*(?:[A-Z][\w.'’-]*\s*){1,3}$/.test(text.slice(thanks[0].length))) continue;
     if (text.endsWith(':') && text.length <= 60) {
       heading = headingCategory(text);
       continue;
@@ -77,7 +122,7 @@ export function analyse(original) {
     const result = classify(text, heading);
     for (const category of result.categories.length ? result.categories : [null]) {
       const item = { id: items.length, start, end, quote: text, category,
-        status: result.status, reasons: [...result.reasons], locked: Boolean(result.locked) };
+        status: result.status, reasons: [...result.reasons], locked: Boolean(result.locked), ...responsibility(text) };
       if (!quoteIsExact(original, item)) {
         item.status = 'review';
         item.reasons = ['Quote does not match the original'];

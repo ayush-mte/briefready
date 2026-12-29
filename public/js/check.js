@@ -2,17 +2,18 @@
 // 1 evidence exists, 2 evidence supports the claim, 3 specific enough, 4 eligible.
 import { readSentences } from './rules.js';
 import * as W from './words.js';
+import { responsibility } from './who.js';
 
 const all = (pattern) => new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
 
 // Check 3, run on the whole sentence. Each problem has a short tag and a detail.
 export function sentenceProblems(sentence, category, heading) {
   const problems = [];
+  for (const match of sentence.matchAll(all(W.VAGUE))) problems.push({ tag: 'vague', detail: `Vague word: "${match[0]}"` });
   const find = (pattern, tag, label) => {
     const match = sentence.match(pattern);
     if (match) problems.push({ tag, detail: `${label}: "${match[0].trim()}"` });
   };
-  find(W.VAGUE, 'vague', 'Vague word');
   for (const [pattern] of W.HINGLISH) find(pattern, 'vague', 'Unclear Hinglish word');
   find(W.NOT_ENGLISH, 'not English', 'Hindi or Hinglish wording, please read it yourself');
   find(W.HEDGE, 'hedged', 'Not definite');
@@ -34,9 +35,10 @@ export function sentenceProblems(sentence, category, heading) {
 }
 
 // Check 4: a word for this category, still there after flagged words are removed.
-export function hasCue(quote, category, heading) {
+export function hasCue(quote, category, heading, duty) {
+  if (duty?.supplies && category === 'content') return true;
   if (heading && heading !== 'unknown') return heading === category;
-  let text = quote;
+  let text = quote.replace(/’/g, "'");
   for (const [pattern] of W.HINGLISH) text = text.replace(all(pattern), ' ');
   text = text.replace(all(W.VAGUE), ' ');
   if (category === 'outOfScope') return W.CLEAR_EXCLUSION.test(text);
@@ -48,7 +50,8 @@ export function hasCue(quote, category, heading) {
 }
 
 export function checkProposal(original, proposal, sentences = readSentences(original)) {
-  const { category, quote, value } = proposal;
+  const { quote, value } = proposal;
+  let { category } = proposal;
   const base = { category, quote, value, locked: false, tags: [], reasons: [] };
   const held = (status, tag, detail, extra = {}) =>
     ({ ...base, status, tags: [tag], reasons: [detail], ...extra });
@@ -69,12 +72,17 @@ export function checkProposal(original, proposal, sentences = readSentences(orig
   }
   if (!around.length) return held('review', 'greeting or heading', 'Not part of the request', span);
 
+  const duty = around.map((s) => responsibility(s.text)).find(Boolean);
+  // Something the client will send is not something to be built.
+  if (duty?.supplies && ['deliverables', 'features'].includes(category)) category = 'content';
+  Object.assign(base, { category }, duty);
+
   const problems = around.flatMap((s) => sentenceProblems(s.text, category, s.heading));
   if (problems.length) {
     return { ...base, ...span, status: 'unclear',
       tags: [...new Set(problems.map((p) => p.tag))], reasons: [...new Set(problems.map((p) => p.detail))] };
   }
-  if (!hasCue(quote, category, around[0].heading)) {
+  if (!hasCue(quote, category, around[0].heading, duty)) {
     return held('review', 'no cue for this category', 'The quote has no word that points to this category', span);
   }
   return { ...base, ...span, status: 'confirmed' };
@@ -85,5 +93,7 @@ export function checkProposals(original, proposals) {
   const seen = new Set();
   return proposals
     .filter((p) => !seen.has(`${p.category}|${p.quote}`) && seen.add(`${p.category}|${p.quote}`))
-    .map((p) => checkProposal(original, p, sentences));
+    .map((p) => checkProposal(original, p, sentences))
+    // Proposals taken from a greeting or sign-off are dropped.
+    .filter((item) => !item.tags.includes('greeting or heading'));
 }

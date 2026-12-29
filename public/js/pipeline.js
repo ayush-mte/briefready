@@ -1,6 +1,8 @@
 // Turns model proposals, or the rules alone, into the items shown on screen.
 import { analyse } from './rules.js';
-import { checkProposals } from './check.js';
+import { checkProposals, checkProposal } from './check.js';
+import { readSentences } from './rules.js';
+import { responsibility } from './who.js';
 
 export const RULES_ONLY = 'Rules-only mode: nothing is confirmed automatically';
 
@@ -14,6 +16,15 @@ export function rulesOnly(original) {
 // shown, from the rules, and are never confirmed.
 export function fromModel(original, proposals) {
   const checked = checkProposals(original, proposals);
+  // A supply date is added by code if the model left it out, and faces the same checks.
+  for (const { start, text } of readSentences(original)) {
+    const duty = responsibility(text);
+    if (!duty?.supplies) continue;
+    for (const category of duty.due ? ['content', 'timeline'] : ['content']) {
+      const listed = checked.some((i) => i.category === category && i.start >= start && i.start < start + text.length);
+      if (!listed) checked.push(checkProposal(original, { category, quote: text, value: text }));
+    }
+  }
   const skipped = rulesOnly(original)
     .filter((rule) => !checked.some((item) => item.start < rule.end && item.end > rule.start))
     .map((rule) => (rule.locked ? rule

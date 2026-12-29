@@ -54,8 +54,8 @@ test('invented items are kept away from the client and do not fill an area', () 
 });
 
 test('sentences the model skipped are still shown and not confirmed', () => {
-  const items = fromModel(`${PAY}\nWe will send photos.`, [{ category: 'features', quote: 'payment integration', value: 'payment integration' }]);
-  const skipped = items.find((i) => i.quote === 'We will send photos.');
+  const items = fromModel(`${PAY}\nWe need a blog.`, [{ category: 'features', quote: 'payment integration', value: 'payment integration' }]);
+  const skipped = items.find((i) => i.quote === 'We need a blog.');
   assert.equal(skipped.status, 'review');
   assert.ok(clientDocument(items).includes('Which payment provider'));
 });
