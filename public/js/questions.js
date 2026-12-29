@@ -6,16 +6,16 @@ export const MAX_QUESTIONS = 7;
 
 // category, priority, question if nothing was said, question if unclear, answer choices
 const PLAN = [
-  ['deliverables', 'Critical', 'What exactly should I deliver, and in what format?', 'Which exact deliverables do you mean?'],
-  ['features', 'Critical', 'What should people be able to do with it?', 'What exactly should it do?'],
+  ['deliverables', 'Critical', 'What would you like me to make? For example: a website, an app or a logo.', 'What exactly would you like me to make?'],
+  ['features', 'Critical', 'What should visitors be able to do? For example: contact you, book or buy.', 'What exactly should it do?'],
   [null, 'Important', null, 'Could you explain what you mean?'],
-  ['timeline', 'Critical', 'What date do you need this by, and are there any milestones?', 'What exact date or timeline do you need?'],
-  ['budget', 'Critical', 'What is your budget, and how would you like to split the payments?', 'What amount or range do you have in mind?'],
-  ['content', 'Important', 'Who will provide the text, images and other material, and by when?', 'Who will provide which material, and by when?',
-    ['I will provide it', 'Please create it', 'A mix of both']],
-  ['done', 'Important', 'How will we both know the work is complete?', 'What exactly should be true for the work to count as complete?'],
-  ['revisions', 'Important', 'How many rounds of changes should be included, and how should extra changes be handled?', 'How many rounds of changes do you expect?',
-    ['1 round', '2 rounds', '3 rounds']],
+  ['timeline', 'Critical', 'When do you need it? Please give a date.', 'Which date do you need it by?'],
+  ['budget', 'Critical', 'How much would you like to spend?', 'How much would you like to spend? A rough range is fine.'],
+  ['content', 'Important', 'Who will give the text and photos?', 'Who will give the text and photos, and when?',
+    ['I will give them', 'Please make them', 'Some of both']],
+  ['done', 'Important', 'What must work before you say the job is finished?', 'What must work before the job is finished?'],
+  ['revisions', 'Important', 'How many times would you like to ask for changes?', 'How many times would you like to ask for changes?',
+    ['1', '2', '3']],
   ['ownership', 'Important', null, 'Who decides this, and who owns the result?'],
   ['outOfScope', 'Optional', null, 'Should this be included or left out?'],
   ['context', 'Optional', null, 'Who is this for, and what should it achieve?'],
@@ -28,14 +28,14 @@ export function buildQuestions(items, conflicts = []) {
   const questions = conflicts.map((c) => {
     return { priority: 'Critical', choices: [],
       text: c.a.start === c.b.start
-        ? `You wrote "${c.a.quote}", which gives two answers about ${c.label}. Which should we follow?`
-        : `You wrote "${c.a.quote}" and also "${c.b.quote}". Which should we follow?` };
+        ? `You wrote "${c.a.quote}". This gives two answers about ${c.label}. Which one is right?`
+        : `You wrote "${c.a.quote}" and also "${c.b.quote}". Which one is right?` };
   });
   // A payment feature with no provider named leaves a real decision open.
   const quotes = items.filter((item) => isConfirmed(item) && item.category !== 'outOfScope').map((item) => item.quote).join(' ');
   if (/\bpayment (?:gateway|integration|option)|\bonline payments?\b/i.test(quotes)
       && !items.some((item) => /razorpay|stripe|paypal|paytm|\bupi\b/i.test(item.quote) && item.start !== -1)) {
-    questions.push({ priority: 'Important', choices: [], text: 'Which payment provider should be used?' });
+    questions.push({ priority: 'Important', choices: [], text: 'Which payment service do you want to use? For example: Razorpay or UPI.' });
   }
   // Words already shown in a conflict question are not asked about again.
   const inConflict = (quote) => conflicts.some((c) => c.a.quote.includes(quote) || c.b.quote.includes(quote));

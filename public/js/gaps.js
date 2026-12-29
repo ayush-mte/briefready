@@ -13,15 +13,15 @@ export function detailQuestions(items, conflicts = []) {
     ask('Important', `What should the ${pages[1]} pages be?`);
   }
   if (/\b(form|booking|book a)\b/i.test(sure) && !/\bform (?:with|asking|collecting)\b|\bfields?\b/i.test(all)) {
-    ask('Important', 'Which details should the form or booking collect?');
+    ask('Important', 'What should the form ask for? For example: name, phone and date.');
   }
   if (/\b(form|booking|book a)\b/i.test(sure) && !/\bconfirmation\b|\breach(?:es)? (?:our|my)\b|\bnotif/i.test(all)) {
-    ask('Important', 'What should happen after someone submits it, for you and for them?');
+    ask('Important', 'After someone sends the form, should you and the customer get a message?');
   }
   if (/\b(cart|checkout)\b/i.test(sure)) {
-    if (!/\b(shipping|delivery charges?|pick ?up)\b/i.test(all)) ask('Critical', 'How should shipping be handled and charged?');
-    if (!/\b(gst|tax(?:es)?)\b/i.test(all)) ask('Important', 'Should tax such as GST be calculated at checkout?');
-    if (!/\b(manage orders|order management|admin)\b/i.test(all)) ask('Important', 'How do you want to see and manage orders?');
+    if (!/\b(shipping|delivery charges?|pick ?up)\b/i.test(all)) ask('Critical', 'How will you send orders, and what delivery charge should customers pay?');
+    if (!/\b(gst|tax(?:es)?)\b/i.test(all)) ask('Important', 'Should GST be added to the price when customers pay?');
+    if (!/\b(manage orders|order management|admin)\b/i.test(all)) ask('Important', 'Where would you like to see new orders? For example: email or an admin page.');
   }
   return result;
 }

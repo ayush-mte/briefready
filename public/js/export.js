@@ -1,7 +1,7 @@
-// Download as a Markdown file.
+// Download as a text file.
 export function download(filename, text) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   link.download = filename;
   document.body.append(link);
   link.click();
@@ -13,9 +13,9 @@ export function download(filename, text) {
 export function fillPrintArea(area, text, style) {
   area.className = style;
   area.replaceChildren(...text.split('\n').map((line) => {
-    const heading = line.match(/^(#{1,3}) (.*)$/);
-    const element = document.createElement(heading ? `h${heading[1].length}` : 'p');
-    element.textContent = heading ? heading[2] : line;
+    const heading = /^[A-Z][A-Z ']{3,}(?: \(.*\))?$/.test(line);
+    const element = document.createElement(heading ? 'h2' : 'p');
+    element.textContent = line;
     return element;
   }));
 }

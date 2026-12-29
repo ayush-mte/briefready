@@ -250,7 +250,7 @@ $('analyse').addEventListener('click', review);
 $('copy-brief').addEventListener('click', () => copyFrom('brief', 'copied'));
 $('copy-questions').addEventListener('click', () => copyFrom('questions', 'copied-questions'));
 for (const [boxId, name, style] of [['brief', 'brief', 'internal'], ['questions', 'questions', 'client']]) {
-  $(`save-${name}`).addEventListener('click', () => download(`briefready-${name}.md`, $(boxId).value));
+  $(`save-${name}`).addEventListener('click', () => download(`briefready-${name}.txt`, $(boxId).value));
   $(`print-${name}`).addEventListener('click', () => {
     fillPrintArea($('print-area'), $(boxId).value, style);
     window.print();

@@ -27,5 +27,5 @@ test('page list and deadline conflicts are found', () => {
 });
 
 test('excluded payment does not ask for a provider', () => {
-  assert.doesNotMatch(run('Online payment is not needed.').questions, /payment provider/);
+  assert.doesNotMatch(run('Online payment is not needed.').questions, /payment service/);
 });

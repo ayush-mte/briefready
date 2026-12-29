@@ -56,7 +56,7 @@ test('sentences the model skipped are still shown and checked by the rules', () 
   const items = fromModel(`${PAY}\nWe need a blog.`, [{ category: 'features', quote: 'payment integration', value: 'payment integration' }]);
   const skipped = items.find((i) => i.quote === 'We need a blog.');
   assert.equal(skipped.status, 'confirmed');
-  assert.ok(clientDocument(items).includes('Which payment provider'));
+  assert.ok(clientDocument(items).includes('Which payment service'));
 });
 
 test('rules-only mode never confirms vague or hedged text', () => {

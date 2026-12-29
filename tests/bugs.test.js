@@ -36,7 +36,7 @@ test('bug 3: "I\'ll send the logo by Friday" is a responsibility and a date', ()
       assert.match(internalDocument(items), /Client, by Friday/);
       // It must not stand in for the project deadline.
       assert.equal(buildChecklist(items).find((r) => r.key === 'timeline').state, 'Missing');
-      assert.match(clientDocument(items), /What date do you need this by/);
+      assert.match(clientDocument(items), /When do you need it/);
     }
   }
 });
