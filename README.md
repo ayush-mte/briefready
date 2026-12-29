@@ -16,7 +16,7 @@ Needs Node.js 20 or newer.
 
 ```
 npm install
-ANTHROPIC_API_KEY=your-key npm start    # http://localhost:3000
+GEMINI_API_KEY=your-key npm start    # http://localhost:3000
 npm test                                # no key needed, the model is faked
 ```
 
@@ -24,23 +24,23 @@ Without a key the app runs in rules-only mode: sentences that pass the word-rule
 
 | Environment variable | Use |
 |---|---|
-| `ANTHROPIC_API_KEY` | Required for the model. Server only; never sent to the browser. |
-| `ANTHROPIC_MODEL` | Model ID. Set it to `claude-haiku-5-5` (also the default). |
+| `GEMINI_API_KEY` | Required for the model. Server only; never sent to the browser. |
+| `GEMINI_MODEL` | Model ID. Set it to `gemini-3.8-flash` (also the default). |
 
 ## Deploy (Vercel)
 
 1. Project Settings, General: **Root Directory** must be empty (the repository root), Framework Preset "Other".
-2. Settings, Environment Variables: add `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL=claude-haiku-5-5`.
+2. Settings, Environment Variables: add `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.8-flash`.
 3. Push to `main`, or redeploy. Environment variable changes need a new deployment.
-4. Set a monthly spend limit in the Anthropic Console. The app's rate limit is not a spend limit.
+4. Review your Google AI Studio usage and quotas. The app's rate limit is not a spend limit. The app's rate limit is not a spend limit.
 
-The latest version has a "Words to clarify" section after a review and a privacy note that mentions Anthropic.
+The latest version has a "Words to clarify" section after a review and a privacy note that mentions Google Gemini.
 
 ## Architecture
 
 ```
 Browser                                   Vercel function api/analyse.js
-message ─────────── POST /api/analyse ──► limits ► Anthropic API (structured output) ► Zod
+message ─────────── POST /api/analyse ──► limits ► Google Gemini Interactions API (structured output) ► Zod
         ◄────────── items, questions, risks, ideas
 check.js      four checks decide Confirmed / Unclear / Needs review
 conflicts.js  contradictions        flags.js  vague and Hinglish words
@@ -70,8 +70,8 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **No second "already answered" call.** It was not added because no real-model test can yet show that it helps.
 - **Limit of the checks.** Code cannot tell whether a model question is already answered, or whether a risk is true. Read them before sending.
 - **Checks run in the browser** as plain functions, so they are unit tested without a model. The server only returns proposals.
-- **Structured outputs** (`output_config.format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
-- **No temperature, no tools.** Effort is `low`, `max_tokens` is 16,000.
+- **Structured outputs** (`response_format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
+- **No temperature, no tools.** Effort is `low`, `max_output_tokens` is 16,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
 - **Failure.** If no model is set up, the page shows the word-rule results marked "Automatic draft". If a model call fails, the page says so and offers Try again; earlier results stay on screen. Sentences that pass the word rules are Confirmed (with any label); vague or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
@@ -87,7 +87,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 ## AI, libraries and services
 
-- **In the app:** Anthropic API, model `claude-haiku-5-5`, called with plain `fetch`. One library: Zod 3.25.76. No datasets; word lists and sample messages were written for this project.
+- **In the app:** Google Gemini Interactions API, model `gemini-3.8-flash`, called with plain `fetch`. One library: Zod 3.25.76. Gemini is called through the Interactions REST API with `store: false`. No datasets; word lists and sample messages were written for this project.
 - **Tools:** Node's built-in test runner; headless Chrome with Playwright for browser checks.
 - **Services:** GitHub and Vercel.
 - **Cost:** about $0.001 per review at 3,000 input and 1,500 output tokens at $0.10 and $0.50 per million. Token use has not been measured.
@@ -102,15 +102,15 @@ What was checked:
 
 **Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
 
-To read full outputs for five project types: `ANTHROPIC_API_KEY=your-key node eval/try.js`. This has not been run with the real model.
+To read full outputs for five project types: `GEMINI_API_KEY=your-key node eval/try.js`. This has not been run with the real model.
 
-To score the food-delivery message: `node eval/score.js` (set `ANTHROPIC_API_KEY` to score the model, 3 runs). Rules only keeps 72 of 72 listed phrases, but these phrases and rules were written together, so it is not independent evidence.
+To score the food-delivery message: `node eval/score.js` (set `GEMINI_API_KEY` to score the model, 3 runs). Rules only keeps 72 of 72 listed phrases, but these phrases and rules were written together, so it is not independent evidence.
 
 To measure the model:
 
 ```
-ANTHROPIC_API_KEY=your-key node eval/run.js --model
-ANTHROPIC_API_KEY=your-key node eval/run.js --model --file eval/unseen.json
+GEMINI_API_KEY=your-key node eval/run.js --model
+GEMINI_API_KEY=your-key node eval/run.js --model --file eval/unseen.json
 ```
 
 `eval/unseen.json` is empty. The participant writes and labels its 10 messages, in the format of `eval/dev.json`, and does not tune the code against them.

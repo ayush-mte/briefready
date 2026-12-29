@@ -1,6 +1,6 @@
 // Test-set runner.
 //   node eval/run.js                         rules only, no key, no cost
-//   node eval/run.js --model                 real model, 3 runs each (needs ANTHROPIC_API_KEY)
+//   node eval/run.js --model                 real model, 3 runs each (needs GEMINI_API_KEY)
 //   node eval/run.js --model --file eval/unseen.json
 import { readFile } from 'node:fs/promises';
 import { propose } from '../api/analyse.js';
@@ -12,8 +12,8 @@ const args = process.argv.slice(2);
 const useModel = args.includes('--model');
 const file = args.includes('--file') ? args[args.indexOf('--file') + 1] : 'eval/dev.json';
 const RUNS = useModel ? 3 : 1;
-const key = process.env.ANTHROPIC_API_KEY;
-if (useModel && !key) { console.error('Set ANTHROPIC_API_KEY first.'); process.exit(1); }
+const key = process.env.GEMINI_API_KEY;
+if (useModel && !key) { console.error('Set GEMINI_API_KEY first.'); process.exit(1); }
 
 const cases = JSON.parse(await readFile(file, 'utf8'));
 if (!cases.length) { console.error(`${file} has no messages yet.`); process.exit(1); }
