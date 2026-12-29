@@ -15,17 +15,18 @@ function run(text, rows) {
 const of = (r, category) => r.items.filter((i) => i.category === category);
 
 for (const [name, text, category, quote, certainty, section] of [
-  ['A approximate budget', 'Our budget is around ₹50,000.', 'budget', 'Our budget is around ₹50,000', 'approximate', 'QUALIFIER'],
-  ['B preference', 'We prefer React but are open to Vue.', 'technical', 'We prefer React but are open to Vue', 'preferred', 'QUALIFIER'],
+  ['A approximate budget', 'Our budget is around ₹50,000.', 'budget', 'Our budget is around ₹50,000', 'approximate', 'APPROXIMATE'],
+  ['B preference', 'We prefer React but are open to Vue.', 'technical', 'We prefer React but are open to Vue', 'preferred', 'PREFERRED'],
   ['D undecided', "We haven't selected hosting or a database.", 'infrastructure', 'hosting or a database', 'undecided', 'UNDECIDED'],
-  ['F conditional', 'Add live location tracking if possible.', 'features', 'live location tracking', 'conditional', 'QUALIFIER'],
+  ['F conditional', 'Add live location tracking if possible.', 'features', 'live location tracking', 'conditional', 'CONDITIONAL'],
   ['I history', 'Our old website used WordPress.', 'technical', 'used WordPress', 'historical', 'BACKGROUND'],
-  ['J flexible budget', 'Our budget is around ₹80,000, and we may increase it if absolutely necessary.', 'budget', 'Our budget is around ₹80,000', 'approximate', 'QUALIFIER'],
+  ['J flexible budget', 'Our budget is around ₹80,000, and we may increase it if absolutely necessary.', 'budget', 'Our budget is around ₹80,000', 'approximate', 'APPROXIMATE'],
 ]) {
   test(name, () => {
     const r = run(text, [[category, quote, certainty]]);
     assert.ok(of(r, category).length);
-    assert.ok(of(r, category).every((i) => i.status !== 'confirmed'));
+    // Stated but qualified: labelled. History and open choices are never plain facts.
+    assert.ok(of(r, category).every((i) => i.status !== 'confirmed' || i.labels.length));
     assert.ok(r.notes.includes(section), r.notes);
     assert.doesNotMatch(r.client, /to spend|like me to make/);
   });

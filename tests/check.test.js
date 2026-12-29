@@ -24,11 +24,19 @@ test('check 2: value not inside the quote', () => {
 });
 
 test('check 3: the whole sentence counts, not only the quote', () => {
-  for (const [message, tag] of [['Maybe add a blog.', 'hedged'], ['We do not want a blog.', 'negated'],
-    ['Add a simple blog.', 'vague'], ['Can you add a blog?', 'question'], ['Add a blog if there is time.', 'conditional']]) {
+  for (const [message, tag] of [['We do not want a blog.', 'negated'],
+    ['Add a simple blog.', 'vague'], ['Can you add a blog?', 'question']]) {
     const item = check(message, 'features', 'blog');
     assert.equal(item.status, 'unclear', message);
     assert.ok(item.tags.includes(tag), `${message}: ${item.tags}`);
+  }
+});
+
+test('a qualifier is a label, not a reason to hold the statement', () => {
+  for (const [message, label] of [['Maybe add a blog.', 'Optional'], ['Add a blog if there is time.', 'Conditional']]) {
+    const item = check(message, 'features', 'blog');
+    assert.equal(item.status, 'confirmed', message);
+    assert.ok(item.labels.includes(label), `${message}: ${item.labels}`);
   }
 });
 
@@ -61,7 +69,7 @@ test('sentences the model skipped are still shown and checked by the rules', () 
 
 test('rules-only mode never confirms vague or hedged text', () => {
   const items = rulesOnly('Maybe 4 pages. Something professional. Budget not sure yet.');
-  assert.ok(items.every((i) => i.status !== 'confirmed'));
+  assert.ok(items.every((i) => i.status !== 'confirmed' || i.labels.length));
 });
 
 // Found while probing: these were all wrongly Confirmed before the fix.

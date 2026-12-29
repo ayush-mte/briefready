@@ -42,8 +42,13 @@ export function fromModel(original, proposals) {
     if (p.actor && item.quote.includes(p.actor)) item.who = /^(i|we)$/i.test(p.actor) ? 'Client' : p.actor;
     if (p.certainty && !['stated', 'excluded'].includes(p.certainty)) {
       item.certainty = p.certainty;
-      if (item.status === 'confirmed') item.status = 'unclear';
-      item.reasons = [...item.reasons, `Client wording is ${p.certainty.replace('_', ' ')}`];
+      // A qualifier is a label. History and "maybe one day" are not current requests.
+      const label = { approximate: 'Approximate', preferred: 'Preferred', conditional: 'Conditional', undecided: 'Undecided' }[p.certainty];
+      if (label) item.labels = [...new Set([...(item.labels || []), label])];
+      else {
+        if (item.status === 'confirmed') item.status = 'unclear';
+        item.reasons = [...item.reasons, `Client wording is ${p.certainty.replace('_', ' ')}`];
+      }
     }
   }
   return [...checked, ...skipped].map((item, id) => ({ ...item, id }));

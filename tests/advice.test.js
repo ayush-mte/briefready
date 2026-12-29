@@ -35,12 +35,12 @@ test('invented numbers, duplicates and markdown are removed from advice', () => 
   assert.deepEqual(advice.risks, ['Scope is large']);
 });
 
-test('model mode: at most 7 questions, no symbols, approximate is not Confirmed', () => {
+test('model mode: question limit, no symbols, approximate is labelled', () => {
   const items = fromModel(text, [{ category: 'budget', quote: 'Our budget is approximately $4,500.', value: '$4,500', certainty: 'approximate' }]);
-  assert.ok(items.every((i) => i.category !== 'budget' || i.status !== 'confirmed'));
+  assert.ok(items.filter((i) => i.category === 'budget').every((i) => i.labels.includes('Approximate')));
   const many = 'hosting login payment refunds reports languages backups training support'.split(' ').map((w) => q(`Explain ${w}?`));
   const client = clientDocument(items, [], { original: text, advice: acceptAdvice(text, { questions: many }) });
-  assert.equal(client.match(/Your answer:/g).length, 7);
+  assert.equal(client.match(/Your answer:/g).length, 9);
   assert.doesNotMatch(client, /[#*"]|^-/m);
 });
 

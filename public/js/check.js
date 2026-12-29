@@ -3,6 +3,7 @@
 import { readSentences } from './rules.js';
 import * as W from './words.js';
 import { responsibility } from './who.js';
+import { labelsFor } from './labels.js';
 
 const all = (pattern) => new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
 
@@ -17,9 +18,6 @@ export function sentenceProblems(raw, category, heading) {
   };
   for (const [pattern] of W.HINGLISH) find(pattern, 'vague', 'Unclear Hinglish word');
   find(W.NOT_ENGLISH, 'not English', 'Hindi or Hinglish wording, please read it yourself');
-  find(W.HEDGE, 'hedged', 'Not definite');
-  find(W.MAY, 'hedged', 'Not definite');
-  find(W.CONDITION, 'conditional', 'Has a condition');
   find(W.PAST, 'about the past', 'May describe something old');
   find(W.ALREADY, 'may already exist', 'Check if it is your work');
   find(W.OTHERS, 'about someone else', 'Check what you are asked to build');
@@ -64,7 +62,7 @@ export function hasCue(quote, category, heading, duty) {
 export function checkProposal(original, proposal, sentences = readSentences(original)) {
   const { quote, value } = proposal;
   let { category } = proposal;
-  const base = { category, quote, value, locked: false, tags: [], reasons: [] };
+  const base = { category, quote, value, locked: false, tags: [], labels: [], reasons: [] };
   const held = (status, tag, detail, extra = {}) =>
     ({ ...base, status, tags: [tag], reasons: [detail], ...extra });
 
@@ -88,6 +86,9 @@ export function checkProposal(original, proposal, sentences = readSentences(orig
   // Something the client will send is not something to be built.
   if (duty?.supplies && ['deliverables', 'features'].includes(category)) category = 'content';
   Object.assign(base, { category }, duty);
+
+  // The quote's own qualifier comes first, then others from the same clause.
+  base.labels = [...new Set([...labelsFor(quote), ...around.flatMap((s) => labelsFor(clauseAround(s.text, quote)))])];
 
   const problems = around.flatMap((s) => sentenceProblems(clauseAround(s.text, quote), category, s.heading));
   if (problems.length) {
