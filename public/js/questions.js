@@ -29,6 +29,12 @@ export function buildQuestions(items, conflicts = []) {
     return { priority: 'Critical', choices: [],
       text: `You wrote "${c.quoteA}" and also "${c.quoteB}". Which should we follow?` };
   });
+  // A payment feature with no provider named leaves a real decision open.
+  const quotes = items.filter(isConfirmed).map((item) => item.quote).join(' ');
+  if (/\bpayment (?:gateway|integration|option)|\bonline payments?\b/i.test(quotes)
+      && !items.some((item) => /razorpay|stripe|paypal|paytm|\bupi\b/i.test(item.quote) && item.start !== -1)) {
+    questions.push({ priority: 'Important', choices: [], text: 'Which payment provider should be used?' });
+  }
   for (const [category, priority, missing, clarify, choices = []] of PLAN) {
     const list = items.filter((item) => item.category === category);
     const unclear = list.filter((item) => item.status === 'unclear');
@@ -39,7 +45,12 @@ export function buildQuestions(items, conflicts = []) {
       const quoted = quotes.map((q) => `"${q}"`).join(' and ');
       questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
     } else if (missing && !list.some(isConfirmed)) {
-      questions.push({ priority, choices, text: missing });
+      // Something was said but not accepted: ask about those exact words.
+      const said = list.find((item) => item.status === 'review' && !item.locked && item.start !== -1
+        && !asked.has(item.quote));
+      if (said) asked.add(said.quote);
+      questions.push({ priority, choices,
+        text: said ? `You wrote "${said.quote}". Can you confirm what you need here?` : missing });
     }
   }
   return questions.sort((a, b) => RANK[a.priority] - RANK[b.priority]);

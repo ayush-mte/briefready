@@ -2,6 +2,12 @@ import { CATEGORIES, CONTEXT } from './words.js';
 import { isConfirmed, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 
+const held = (item) => {
+  const why = item.reasons.join('; ') || 'moved by me';
+  return item.start === -1
+    ? `- Model suggestion that is NOT in the client's message: ${item.quote} (${why})`
+    : `- "${item.quote}" (${why})`;
+};
 const quoted = (item) => `- "${item.quote}"${item.status === 'user' ? ' (marked confirmed by me)' : ''}`;
 const unique = (lines) => [...new Set(lines)];
 const orNone = (lines, none = '- To be confirmed') => (lines.length ? unique(lines) : [none]);
@@ -9,8 +15,7 @@ const orNone = (lines, none = '- To be confirmed') => (lines.length ? unique(lin
 // Document for the person doing the work.
 export function internalDocument(items, conflicts = []) {
   const confirmed = (key) => items.filter((i) => i.category === key && isConfirmed(i)).map(quoted);
-  const byStatus = (status) => items.filter((i) => i.status === status)
-    .map((i) => `- "${i.quote}" (${i.reasons.join('; ') || 'moved by me'})`);
+  const byStatus = (status) => items.filter((i) => i.status === status).map(held);
   const lines = [
     '# Internal project brief (draft)',
     'Lines in quotes are the client\'s words. "Confirmed" does not mean agreed or verified.',

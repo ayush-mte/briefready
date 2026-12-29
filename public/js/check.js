@@ -1,0 +1,89 @@
+// The support check. Code, not the model, decides what may be Confirmed.
+// 1 evidence exists, 2 evidence supports the claim, 3 specific enough, 4 eligible.
+import { readSentences } from './rules.js';
+import * as W from './words.js';
+
+const all = (pattern) => new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
+
+// Check 3, run on the whole sentence. Each problem has a short tag and a detail.
+export function sentenceProblems(sentence, category, heading) {
+  const problems = [];
+  const find = (pattern, tag, label) => {
+    const match = sentence.match(pattern);
+    if (match) problems.push({ tag, detail: `${label}: "${match[0].trim()}"` });
+  };
+  find(W.VAGUE, 'vague', 'Vague word');
+  for (const [pattern] of W.HINGLISH) find(pattern, 'vague', 'Unclear Hinglish word');
+  find(W.NOT_ENGLISH, 'not English', 'Hindi or Hinglish wording, please read it yourself');
+  find(W.HEDGE, 'hedged', 'Not definite');
+  find(W.MAY, 'hedged', 'Not definite');
+  find(W.CONDITION, 'conditional', 'Has a condition');
+  find(W.ALREADY, 'may already exist', 'Check if it is your work');
+  find(W.OTHERS, 'about someone else', 'Check what you are asked to build');
+  find(W.DISLIKE, 'a dislike', 'Check what should be left out');
+  if (heading === 'unknown') problems.push({ tag: 'unclear heading', detail: 'Check the heading above this list' });
+  if (sentence.includes('?')) problems.push({ tag: 'question', detail: 'It is a question' });
+
+  const text = sentence.replace(W.LIMITS, '');
+  const expected = category === 'outOfScope' && !/\bbut\b/i.test(text)
+    && (heading === 'outOfScope' || W.CLEAR_EXCLUSION.test(text));
+  if (W.NEGATION.test(text) && !expected) {
+    problems.push({ tag: 'negated', detail: 'Contains "no" or "not": check what is included' });
+  }
+  return problems;
+}
+
+// Check 4: a word for this category, still there after flagged words are removed.
+export function hasCue(quote, category, heading) {
+  if (heading && heading !== 'unknown') return heading === category;
+  let text = quote;
+  for (const [pattern] of W.HINGLISH) text = text.replace(all(pattern), ' ');
+  text = text.replace(all(W.VAGUE), ' ');
+  if (category === 'outOfScope') return W.CLEAR_EXCLUSION.test(text);
+  if (category === 'context') return W.CONTEXT_CUE.test(text);
+  // "Priya will approve the design" is about approval, not a request for a design.
+  if (['deliverables', 'features'].includes(category) && !W.BUILD_VERB.test(text)
+      && (W.CUES.ownership.test(text) || W.CUES.done.test(text))) return false;
+  return Boolean(W.CUES[category]?.test(text));
+}
+
+export function checkProposal(original, proposal, sentences = readSentences(original)) {
+  const { category, quote, value } = proposal;
+  const base = { category, quote, value, locked: false, tags: [], reasons: [] };
+  const held = (status, tag, detail, extra = {}) =>
+    ({ ...base, status, tags: [tag], reasons: [detail], ...extra });
+
+  const start = quote ? original.indexOf(quote) : -1;
+  if (start < 0) {
+    return held('review', "not in the client's words", 'The quote is not in the message', { start: -1, end: -1 });
+  }
+  const end = start + quote.length;
+  const span = { start, end };
+  const around = sentences.filter((s) => s.start < end && s.end > start);
+  if (around.some((s) => W.INJECTION.test(s.text))) {
+    return held('review', 'instruction-like', 'Looks like an instruction to a tool, not a requirement',
+      { ...span, locked: true });
+  }
+  if (!value?.trim() || !quote.includes(value)) {
+    return held('review', "not in the client's words", `"${value}" is not inside the quote`, span);
+  }
+  if (!around.length) return held('review', 'greeting or heading', 'Not part of the request', span);
+
+  const problems = around.flatMap((s) => sentenceProblems(s.text, category, s.heading));
+  if (problems.length) {
+    return { ...base, ...span, status: 'unclear',
+      tags: [...new Set(problems.map((p) => p.tag))], reasons: [...new Set(problems.map((p) => p.detail))] };
+  }
+  if (!hasCue(quote, category, around[0].heading)) {
+    return held('review', 'no cue for this category', 'The quote has no word that points to this category', span);
+  }
+  return { ...base, ...span, status: 'confirmed' };
+}
+
+export function checkProposals(original, proposals) {
+  const sentences = readSentences(original);
+  const seen = new Set();
+  return proposals
+    .filter((p) => !seen.has(`${p.category}|${p.quote}`) && seen.add(`${p.category}|${p.quote}`))
+    .map((p) => checkProposal(original, p, sentences));
+}

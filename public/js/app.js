@@ -45,7 +45,12 @@ function renderOriginal() {
 
 function renderCard(item) {
   const card = make('div', undefined, 'card');
-  card.append(make('strong', LABELS[item.status]), make('blockquote', item.quote));
+  const invented = item.start === -1;
+  card.append(make('strong', LABELS[item.status]));
+  if (invented) card.append(make('div', 'Model suggestion. These are not the client\'s words:', 'note'));
+  card.append(make('blockquote', item.quote));
+  if (item.tags?.length) card.append(make('div', `Held: ${item.tags.join(', ')}`, 'held'));
+  if (item.value && item.value !== item.quote) card.append(make('div', `Model read this as: ${item.value}`, 'note'));
   if (item.reasons.length) card.append(make('div', item.reasons.join('. '), 'note'));
 
   const label = make('label', 'Category');
@@ -58,7 +63,7 @@ function renderCard(item) {
   label.append(select);
   card.append(label);
 
-  if (!item.locked) {
+  if (!item.locked && !invented) {
     const confirmed = isConfirmed(item);
     const toggle = make('button', confirmed ? 'Move to Unclear' : 'Mark as confirmed');
     toggle.type = 'button';

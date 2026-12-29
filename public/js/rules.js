@@ -52,9 +52,9 @@ function headingCategory(text) {
   return match ? match[0] : 'unknown';
 }
 
-// Returns one item for each sentence and category.
-export function analyse(original) {
-  const items = [];
+// Sentences with the list heading they sit under. Heading lines and greetings are left out.
+export function readSentences(original) {
+  const result = [];
   let heading = null;
   for (const { start, end, text } of splitSentences(original)) {
     if (W.GREETING.test(text)) continue;
@@ -65,7 +65,15 @@ export function analyse(original) {
     const lineStart = original.lastIndexOf('\n', start) + 1;
     const inList = /^\s*(?:[-*•]|\d{1,2}[.)])\s+/.test(original.slice(lineStart));
     if (!inList) heading = null;
+    result.push({ start, end, text, heading });
+  }
+  return result;
+}
 
+// Returns one item for each sentence and category.
+export function analyse(original) {
+  const items = [];
+  for (const { start, end, text, heading } of readSentences(original)) {
     const result = classify(text, heading);
     for (const category of result.categories.length ? result.categories : [null]) {
       const item = { id: items.length, start, end, quote: text, category,
