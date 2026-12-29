@@ -1,7 +1,8 @@
 import { rulesOnly, fromModel, requestProposals } from './pipeline.js';
 import { buildChecklist, isConfirmed, readiness } from './brief.js';
-import { buildQuestions, MAX_QUESTIONS } from './questions.js';
-import { internalDocument, clientDocument } from './documents.js';
+import { MAX_QUESTIONS } from './questions.js';
+import { internalDocument, clientDocument, questionList } from './documents.js';
+import { acceptAdvice } from './advice.js';
 import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
 import { download, fillPrintArea } from './export.js';
 import { CATEGORIES, CONTEXT } from './words.js';
@@ -16,6 +17,7 @@ let original = '';
 let items = [];
 let conflicts = [];
 let flags = [];
+let advice = null; // model questions, risks and ideas; null in rules-only mode
 let edited = false; // true once the user has changed anything
 
 // Creates an element. textContent means pasted text is never run as HTML.
@@ -158,8 +160,9 @@ function render() {
   renderSummary();
 }
 
-const briefText = () => internalDocument(items, openConflicts(conflicts));
-const questionsText = () => clientDocument(items, openConflicts(conflicts));
+const extras = () => ({ original, advice, rulesOnly: !advice });
+const briefText = () => internalDocument(items, openConflicts(conflicts), extras());
+const questionsText = () => clientDocument(items, openConflicts(conflicts), extras());
 
 // True if the user has typed in either document.
 function hasTypedEdits() {
@@ -169,7 +172,7 @@ function hasTypedEdits() {
 function fillText() {
   $('brief').value = briefText();
   $('questions').value = questionsText();
-  const extra = buildQuestions(items, openConflicts(conflicts)).length - MAX_QUESTIONS;
+  const extra = questionList(items, openConflicts(conflicts), advice).length - MAX_QUESTIONS;
   $('more').textContent = extra > 0 ? `${extra} lower-priority question(s) not listed.` : '';
   $('copied').textContent = '';
   $('copied-questions').textContent = '';
@@ -206,8 +209,10 @@ async function review() {
   button.disabled = true;
   button.textContent = 'Reviewing...';
   let proposals = null;
+  let reply = null;
   try {
-    proposals = (await requestProposals(text)).items;
+    reply = await requestProposals(text);
+    proposals = reply.items;
   } catch (error) {
     $('error').textContent = `${error.message} Showing rules-only results instead.`;
   }
@@ -215,6 +220,7 @@ async function review() {
   button.textContent = 'Review request';
 
   original = text;
+  advice = reply && acceptAdvice(text, reply);
   $('rules-only').hidden = proposals !== null;
   items = proposals ? fromModel(original, proposals) : rulesOnly(original);
   conflicts = findConflicts(original);

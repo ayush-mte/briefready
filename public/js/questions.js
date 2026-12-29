@@ -1,6 +1,11 @@
 import { HINGLISH, VAGUE, vagueQuestion, settled } from './words.js';
 import { detailQuestions } from './gaps.js';
 import { isConfirmed, isSupplyDate } from './brief.js';
+import { UNDECIDED, HEALTH } from './advice.js';
+
+// Approximately or preferably is already an answer, so it is not asked back.
+const answered = (item) => item.reasons?.length
+  && item.reasons.every((r) => /^Not definite: "(?:approximately|approx|around|roughly|about|preferably|prefer(?:red)?|ideally)"$/i.test(r));
 
 export const MAX_QUESTIONS = 7;
 
@@ -42,7 +47,7 @@ export function buildQuestions(items, conflicts = []) {
   for (const [category, priority, missing, clarify, choices = []] of PLAN) {
     // A date for the client to send something is not the project deadline.
     const list = items.filter((item) => item.category === category && !isSupplyDate(item));
-    const unclear = list.filter((item) => item.status === 'unclear');
+    const unclear = list.filter((item) => item.status === 'unclear' && !answered(item) && !UNDECIDED.test(item.quote));
     const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote) && !inConflict(quote));
     if (quotes.length) {
       quotes.forEach((quote) => asked.add(quote));
@@ -59,5 +64,10 @@ export function buildQuestions(items, conflicts = []) {
     }
   }
   questions.push(...detailQuestions(items, conflicts));
+  const said = [...new Set(items.filter((i) => i.start !== -1 && !i.locked).map((i) => i.quote))];
+  const open = said.find((q) => UNDECIDED.test(q));
+  if (open) questions.push({ priority: 'Critical', choices: [], text: `You wrote: ${open}\nWould you like me to suggest options for these?` });
+  if (said.some((q) => HEALTH.test(q))) questions.push({ priority: 'Critical', choices: [],
+    text: 'Which country are your users in, and which data protection rules must this follow?' });
   return questions.sort((a, b) => RANK[a.priority] - RANK[b.priority]);
 }

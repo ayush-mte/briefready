@@ -32,6 +32,11 @@ export function fromModel(original, proposals) {
     .filter((rule) => !checked.some((item) => item.status !== 'review' && item.start < rule.end && item.end > rule.start))
     .map((rule) => (rule.locked ? rule
       : { ...rule, reasons: [...rule.reasons, 'Found by the rules, not listed by the model'] }));
+  // The model may lower trust (approximate, preferred, undecided), never raise it.
+  for (const item of checked) {
+    const p = proposals.find((x) => x.quote === item.quote && x.certainty && x.certainty !== 'stated');
+    if (p && item.status === 'confirmed') Object.assign(item, { status: 'unclear', reasons: [`Client wording is ${p.certainty}`] });
+  }
   return [...checked, ...skipped].map((item, id) => ({ ...item, id }));
 }
 

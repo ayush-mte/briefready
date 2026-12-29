@@ -12,7 +12,7 @@ test('bug 1: "modern" and "quickly" are both flagged', () => {
   assert.deepEqual(findFlags(text).map((f) => f.word), ['modern', 'quickly']);
   const [item] = fromModel(text, [{ category: 'deliverables', quote: 'website', value: 'website' }]);
   assert.match(item.reasons.join(' '), /modern.*quickly/);
-  assert.match(clientDocument(rulesOnly(text)), /"modern" mean.*exact date/);
+  assert.match(clientDocument(rulesOnly(text)), /modern mean.*exact date/); // documents now drop quote marks
 });
 
 test('bug 2: greetings and sign-off names are ignored', () => {
