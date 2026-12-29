@@ -3,7 +3,11 @@ import { quoteIsExact } from './verify.js';
 import * as W from './words.js';
 
 function classify(sentence) {
-  const categories = Object.keys(W.CUES).filter((key) => W.CUES[key].test(sentence));
+  let categories = Object.keys(W.CUES).filter((key) => W.CUES[key].test(sentence));
+  // "Priya will approve the design" is about approval, not a request for a design.
+  if ((categories.includes('ownership') || categories.includes('done')) && !W.BUILD_VERB.test(sentence)) {
+    categories = categories.filter((key) => key !== 'deliverables' && key !== 'features');
+  }
 
   if (W.INJECTION.test(sentence)) {
     return { status: 'review', categories: [], locked: true,

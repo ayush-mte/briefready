@@ -1,5 +1,6 @@
 import { analyse } from './rules.js';
-import { buildBrief, isConfirmed } from './brief.js';
+import { buildBrief, buildChecklist, isConfirmed } from './brief.js';
+import { buildQuestions, questionText, MAX_QUESTIONS } from './questions.js';
 import { CATEGORIES } from './words.js';
 import { SAMPLES } from './samples.js';
 
@@ -83,23 +84,42 @@ function renderItems() {
   $('status').textContent = `${count} confirmed, ${items.length - count} to check.`;
 }
 
+function renderChecklist() {
+  $('checklist').replaceChildren(...buildChecklist(items).map((row) => make('li', `${row.name}: ${row.state}`)));
+}
+
 function render() {
   renderOriginal();
   renderItems();
+  renderChecklist();
+}
+
+// True if the user has typed in the brief or the questions.
+function hasTypedEdits() {
+  return $('brief').value !== buildBrief(items) || $('questions').value !== questionText(items);
+}
+
+function fillText() {
+  $('brief').value = buildBrief(items);
+  $('questions').value = questionText(items);
+  $('questions').placeholder = 'No questions from the rules. Still check the items yourself.';
+  const extra = buildQuestions(items).length - MAX_QUESTIONS;
+  $('more').textContent = extra > 0 ? `${extra} lower-priority question(s) not listed.` : '';
+  $('copied').textContent = '';
+  $('copied-questions').textContent = '';
 }
 
 // Every move or delete goes through here so the screen and brief stay in step.
 function change(action) {
-  const fresh = buildBrief(items);
-  if ($('brief').value !== fresh && !confirm('This rebuilds the brief and removes your typed edits. Continue?')) {
+  if (hasTypedEdits() && !confirm('This rebuilds the brief and questions and removes your typed edits. Continue?')) {
     render();
     return;
   }
   action();
   edited = true;
   render();
-  $('brief').value = buildBrief(items);
-  $('copied').textContent = '';
+  fillText();
+  $('status').focus(); // keeps keyboard users in the review list
 }
 
 function review() {
@@ -113,26 +133,25 @@ function review() {
     $('error').textContent = `The message is too long (limit ${MAX_LENGTH} characters).`;
     return;
   }
-  const typed = !$('results').hidden && $('brief').value !== buildBrief(items);
+  const typed = !$('results').hidden && hasTypedEdits();
   if ((edited || typed) && !confirm('Reviewing again replaces your edits. Continue?')) return;
 
   original = text;
   items = analyse(original);
   edited = false;
   render();
-  $('brief').value = buildBrief(items);
+  fillText();
   $('results').hidden = false;
   $('stale').hidden = true;
-  $('copied').textContent = '';
 }
 
-async function copyBrief() {
+async function copyFrom(boxId, messageId) {
   try {
-    await navigator.clipboard.writeText($('brief').value);
-    $('copied').textContent = 'Copied.';
+    await navigator.clipboard.writeText($(boxId).value);
+    $(messageId).textContent = 'Copied.';
   } catch {
-    $('brief').select();
-    $('copied').textContent = 'Could not copy. The text is selected, so copy it yourself.';
+    $(boxId).select();
+    $(messageId).textContent = 'Could not copy. The text is selected, so copy it yourself.';
   }
 }
 
@@ -146,7 +165,8 @@ for (const [name, text] of Object.entries(SAMPLES)) {
   $('samples').append(button);
 }
 $('analyse').addEventListener('click', review);
-$('copy-brief').addEventListener('click', copyBrief);
+$('copy-brief').addEventListener('click', () => copyFrom('brief', 'copied'));
+$('copy-questions').addEventListener('click', () => copyFrom('questions', 'copied-questions'));
 $('message').addEventListener('input', () => {
   $('stale').hidden = $('results').hidden || $('message').value === original;
 });

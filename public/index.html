@@ -35,8 +35,22 @@
 
     <section aria-labelledby="items-title">
       <h2 id="items-title">Review</h2>
-      <p id="status" role="status"></p>
+      <p id="status" role="status" tabindex="-1"></p>
       <div id="items"></div>
+    </section>
+
+    <section aria-labelledby="check-title">
+      <h2 id="check-title">Checklist</h2>
+      <ul id="checklist"></ul>
+    </section>
+
+    <section aria-labelledby="questions-title">
+      <h2 id="questions-title">Questions for the client</h2>
+      <label for="questions">Most important first (up to 7). Edit before sending.</label>
+      <textarea id="questions" rows="12"></textarea>
+      <p id="more" class="note"></p>
+      <button id="copy-questions" type="button">Copy questions</button>
+      <span id="copied-questions" role="status"></span>
     </section>
 
     <section aria-labelledby="brief-title">

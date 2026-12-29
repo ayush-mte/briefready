@@ -14,9 +14,9 @@ export const CATEGORIES = [
 // Words that show a sentence is about a category.
 export const CUES = {
   deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|chat|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
   content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply))\b/i,
-  timeline: /\b(deadline|timeline|milestones?|launch|deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than)\b/i,
+  timeline: /\b(deadline|timeline|milestones?|launch|deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
@@ -42,3 +42,23 @@ export const GREETING = /^(?:hi|hello|hey|dear|thanks|thank you|regards|namaste)
 export const LIMITS = /\b(?:no|not) (?:more|later|less|fewer|earlier) than\b/gi;
 export const NEGATION = /\b(no|not|never|without|exclude|excluding|skip|out of scope|cannot)\b|n['’]t\b/i;
 export const CLEAR_EXCLUSION = /^(?:please )?(?:no|exclude|skip)\b|\bno [\w -]{1,30}?(?:needed|required)\b|\b(?:don['’]t|do not|doesn['’]t|does not|won['’]t|will not) (?:need|want|require|include|add)\b|\b(?:not (?:needed|required|included|necessary)|out of scope)\b|[,:] no \w+/i;
+
+// Words showing the client is asking for something to be made.
+export const BUILD_VERB = /\b(build|create|make|develop|need|want)\b/i;
+
+// Most important first. null means "no category yet".
+export const PRIORITY = ['deliverables', 'features', null, 'timeline', 'budget', 'content', 'done', 'revisions', 'ownership', 'outOfScope'];
+
+// Fixed questions: [when nothing was said, when the wording is unclear]. They add no new facts.
+export const QUESTIONS = {
+  deliverables: ['What exactly should I deliver, and in what format?', 'Which exact deliverables do you mean?'],
+  features: ['What should people be able to do with it?', 'What exactly should it do?'],
+  content: ['Who will provide the text, images and other material, and by when?', 'Who will provide which material, and by when?'],
+  timeline: ['What date do you need this by, and are there any milestones?', 'What exact date or timeline do you need?'],
+  budget: ['What is your budget, and how would you like to split the payments?', 'What amount or range do you have in mind?'],
+  done: ['How will we both know the work is complete?', 'What exactly should be true for the work to count as complete?'],
+  revisions: ['How many rounds of changes should be included, and how should extra changes be handled?', 'How many rounds of changes do you expect?'],
+  ownership: ['Who gives final approval, and who will own the finished files?', 'Who decides this, and who owns the result?'],
+  outOfScope: ['Is there anything that should not be included?', 'Should this be included or left out?'],
+  general: [null, 'Could you explain what you mean?'],
+};
