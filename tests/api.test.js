@@ -29,7 +29,7 @@ test('request: Gemini model, structured JSON output, low thinking', () => {
   assert.equal(request.model, 'gemini-3.8-flash');
   assert.equal(request.generation_config.max_output_tokens, MAX_TOKENS);
   assert.equal(request.response_format.mime_type, 'application/json');
-  assert.equal(request.generation_config.thinking_level, 'LOW');
+  assert.equal(request.generation_config.thinking_level, 'low');
   assert.ok(request.response_format.schema);
   process.env.GEMINI_MODEL = 'another-model';
   assert.equal(buildRequest('hello').model, 'another-model');
@@ -51,7 +51,7 @@ test('valid Gemini output is parsed and usage metadata is retained', async () =>
 test('invalid JSON, invalid schema, truncation and API errors are rejected', async () => {
   const bad = ['not json', '{}', JSON.stringify({ items: [{ category: 'nope', quote: 'a', value: 'a' }], questions: [], risks: [], ideas: [] })];
   for (const text of bad) await assert.rejects(propose('a', 'k', reply(text)));
-  await assert.rejects(propose('a', 'k', reply(good, 'INCOMPLETE')), /MAX_TOKENS/);
+  await assert.rejects(propose('a', 'k', reply(good, 'INCOMPLETE')), /incomplete/i);
   await assert.rejects(propose('a', 'k', async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'quota' } }) })), /429/);
 });
 
