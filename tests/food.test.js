@@ -22,10 +22,12 @@ test('workflows are not dates; roles, Rahul and exclusions are reported', () => 
   for (const part of [/USER ROLES\nCustomers/, /Rahul: /, /No explicit exclusions/, /Client wrote:/]) assert.match(notes, part);
 });
 
-test('a reply with 100 items is kept', async () => {
-  const many = Array.from({ length: 100 }, () => ({ category: 'features', quote: 'cart', value: 'cart' }));
-  const fetcher = async () => ({ ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ items: many }) }] }) });
-  assert.equal((await propose('cart', 'k', fetcher)).items.length, 100);
+test('a reply with 100 findings is kept', async () => {
+  process.env.GEMINI_PROJECT_ID = 'test-project';
+  const findings = Array.from({ length: 100 }, () => ({ quote: 'cart' }));
+  const body = JSON.stringify({ findings, conflicts: [], recommendations: [], questions: [], risks: [], summary: [], objectiveClear: true });
+  const fetcher = async () => ({ ok: true, json: async () => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: body }] }] }) });
+  assert.equal((await propose('cart', 'k', fetcher)).findings.length, 100);
 });
 
 test('model questions about supplied facts are dropped', () => {

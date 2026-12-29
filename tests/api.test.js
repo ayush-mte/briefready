@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import handler, { propose, buildRequest, resetLimit, MAX_TOKENS } from '../api/analyse.js';
 
 const good = JSON.stringify({
-  items: [{ category: 'features', quote: 'a blog', value: 'blog', certainty: 'stated', actor: '' }],
-  questions: [], risks: [], ideas: [],
+  findings: [{ kind: 'confirmed', area: 'feature', statement: 'blog', quote: 'a blog', note: '' }],
+  conflicts: [], recommendations: [], questions: [], risks: [], summary: [], objectiveClear: true,
 });
 const reply = (text, finishReason = 'STOP') => async () => ({
   ok: true,
@@ -43,7 +43,8 @@ test('the message cannot close its own delimiter', () => {
 
 test('valid Gemini output is parsed and usage metadata is retained', async () => {
   const result = await propose('a blog', 'test-key', reply(good));
-  assert.equal(result.items[0].value, 'blog');
+  assert.equal(result.findings[0].statement, 'blog');
+  assert.equal(result.schema, 2);
   assert.equal(result.provider, 'google-gemini');
   assert.equal(result.usage.total_input_tokens, 10);
 });

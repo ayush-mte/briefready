@@ -25,7 +25,8 @@ export function sentenceProblems(raw, category, heading) {
   if (heading === 'unknown') problems.push({ tag: 'unclear heading', detail: 'Check the heading above this list' });
   if (sentence.includes('?')) problems.push({ tag: 'question', detail: 'It is a question' });
 
-  const text = sentence.replace(W.LIMITS, '');
+  // "must not access" is a definite restriction, not an open point.
+  const text = sentence.replace(W.LIMITS, '').replace(/\b(?:must|should) (?:not|never) (?=access|view|see|share|edit|delete)/gi, '');
   const expected = category === 'outOfScope' && !/\bbut\b/i.test(text)
     && (heading === 'outOfScope' || W.CLEAR_EXCLUSION.test(text));
   if (W.NEGATION.test(text) && !expected) {
