@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import handler from './api/analyse.js';
 
 const ROOT = join(import.meta.dirname, 'public');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
 export const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;

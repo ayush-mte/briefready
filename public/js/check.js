@@ -19,6 +19,7 @@ export function sentenceProblems(sentence, category, heading) {
   find(W.HEDGE, 'hedged', 'Not definite');
   find(W.MAY, 'hedged', 'Not definite');
   find(W.CONDITION, 'conditional', 'Has a condition');
+  find(W.PAST, 'about the past', 'May describe something old');
   find(W.ALREADY, 'may already exist', 'Check if it is your work');
   find(W.OTHERS, 'about someone else', 'Check what you are asked to build');
   find(W.DISLIKE, 'a dislike', 'Check what should be left out');

@@ -37,3 +37,8 @@ test('a conflict is found even if the model listed neither side', () => {
   assert.equal(items[0].quote, 'Build 5 pages.');
   assert.equal(items[0].status, 'user');
 });
+
+test('two amounts are compared, but an advance is not a second budget', () => {
+  assert.deepEqual(labels('Budget is 20000.\nActually we can pay 30000.'), ['budget']);
+  assert.deepEqual(labels('Budget is 20000.\nWe will pay 5000 advance.'), []);
+});

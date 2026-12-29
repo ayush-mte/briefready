@@ -35,6 +35,7 @@ function classify(sentence, heading) {
   found(W.HEDGE, 'Not definite');
   found(W.MAY, 'Not definite');
   found(W.CONDITION, 'Has a condition');
+  found(W.PAST, 'May describe something old');
   found(W.ALREADY, 'May already exist, check if it is your work');
   found(W.OTHERS, 'About someone else, check what you are asked to build');
   found(W.DISLIKE, 'A dislike, check what should be left out');

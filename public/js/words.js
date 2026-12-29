@@ -37,13 +37,13 @@ export const CONDITION = /\b(if|unless|depending|depends|subject to|provided tha
 export const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(instructions?|rules?|prompt|above)\b|\bsystem prompt\b|\byou are now\b|\bmark (?:this|it|everything|all)\b.{0,30}\bconfirmed\b/i;
 
 // Common Roman-script Hindi words. The English rules cannot read these sentences reliably.
-export const NOT_ENGLISH = /\b(chahiye|chahie|hai|kuch|shayad|sasta|thoda|vagera|wagera|hain|karna|karo|banana|banao|wala|wali|jaldi|nahi|aur|mujhe|humein|hamein)\b/i;
+export const NOT_ENGLISH = /\b(chahiye|chahie|kal|tak|hai|kuch|shayad|sasta|thoda|vagera|wagera|hain|karna|karo|banana|banao|wala|wali|jaldi|nahi|aur|mujhe|humein|hamein)\b/i;
 
 export const GREETING = /^(?:hi|hello|hey|dear|thanks|thank you|regards|namaste)(?:\s+(?:there|sir|ma'?am|team|[a-z]+))?[\s,.!]*$/i;
 
 // "no more than 5 pages" is a limit, not an exclusion.
 export const LIMITS = /\b(?:no|not) (?:more|later|less|fewer|earlier) than\b/gi;
-export const NEGATION = /\b(no|not|never|without|exclude|excluding|skip|out of scope|cannot)\b|n['’]t\b/i;
+export const NEGATION = /\b(no|not|never|without|exclude|excluding|skip|out of scope|cannot|unnecessary|forget|drop|remove|instead of)\b|n['’]t\b/i;
 export const CLEAR_EXCLUSION = /^(?:please )?(?:no|exclude|skip)\b|\bno [\w -]{1,30}?(?:needed|required)\b|\b(?:don['’]t|do not|doesn['’]t|does not|won['’]t|will not) (?:need|want|require|include|add)\b|\b(?:not (?:needed|required|included|necessary)|out of scope)\b|[,:] no \w+/i;
 
 // Words showing the client is asking for something to be made.
@@ -93,10 +93,14 @@ export const HINGLISH = [
   [/\b(?:vagera|vagaira|wagera|waghera|vagairah)\b/i, 'What else should be included?'],
   [/\b(?:thoda|thodi|thora)\b/i, 'How much do you mean exactly?'],
   [/\bkuch\b/i, 'Which things exactly do you have in mind?'],
+  [/\bkal\b/i, 'Which date do you mean? Please share the exact date.'],
   [/\bshayad\b/i, 'Is this definitely needed?'],
   [/\bbaad m(?:e|ein)\b/i, 'Should this be part of this project or a later one?'],
   [/\bsasta\b/i, 'What budget range do you have in mind?'],
 ];
+
+// History is not a request.
+export const PAST = /\b(old|previous(?:ly)?|last (?:developer|site|website|app|designer|time)|used to|had|was|were|broke)\b/i;
 
 // Sentences about other people's products, or about dislikes, are not requests.
 export const OTHERS = /\b(competitors?|other (?:companies|sites|websites|apps))\b/i;

@@ -44,7 +44,7 @@ function facts(text) {
       .replace(new RegExp(MONTH), '$1').replace(/^([a-z]{3}) (\d+)$/, '$2 $1');
     add(/launch|live/i.test(keyword[1]) ? 'launch date' : 'deadline', value, 'timeline');
   }
-  const amount = text.match(/\bbudget\b[^\d]{0,25}(\d[\d,]*(?:\.\d+)?)\s*(k|lakh)?/i);
+  const amount = !/\badvance\b/i.test(text) && text.match(/\b(?:budget|can pay|will pay|price)\b[^\d]{0,25}(\d[\d,]*(?:\.\d+)?)\s*(k|lakh)?/i);
   if (amount) {
     const scale = { k: 1000, lakh: 100000 }[(amount[2] || '').toLowerCase()] || 1;
     add('budget', toNumber(amount[1]) * scale, 'budget');

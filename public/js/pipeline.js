@@ -22,7 +22,11 @@ export function fromModel(original, proposals) {
     if (!duty?.supplies) continue;
     for (const category of duty.due ? ['content', 'timeline'] : ['content']) {
       const listed = checked.some((i) => i.category === category && i.start >= start && i.start < start + text.length);
-      if (!listed) checked.push(checkProposal(original, { category, quote: text, value: text }));
+      // Reuse the model's quote from the same sentence, so it is not listed twice in two forms.
+      const sibling = checked.find((i) => i.start >= start && i.start < start + text.length
+        && (!duty.due || i.quote.includes(duty.due)));
+      const quote = sibling?.quote ?? text;
+      if (!listed) checked.push(checkProposal(original, { category, quote, value: quote }));
     }
   }
   const skipped = rulesOnly(original)

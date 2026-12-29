@@ -65,3 +65,11 @@ test('rules-only mode never confirms', () => {
     assert.ok(rulesOnly(text).every((i) => i.status !== 'confirmed'));
   }
 });
+
+// Found while probing: these were all wrongly Confirmed before the fix.
+test('history and dropped features are not confirmed', () => {
+  for (const message of ['Our old site had a blog.', 'My last developer built a blog that broke.',
+    'A blog is unnecessary.', 'Forget about the blog.']) {
+    assert.equal(check(message, 'features', 'blog').status, 'unclear', message);
+  }
+});
