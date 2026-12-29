@@ -1,37 +1,33 @@
 import { rulesOnly, fromModel, requestProposals } from './pipeline.js';
-import { buildChecklist, isConfirmed, readiness } from './brief.js';
+import { readiness } from './brief.js';
 import { MAX_QUESTIONS } from './questions.js';
 import { internalDocument, clientDocument, questionList } from './documents.js';
-import { acceptAdvice } from './advice.js';
-import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
+import { acceptAdvice, codeRisks } from './advice.js';
+import { findConflicts, applyConflicts, openConflicts, chooseSide } from './conflicts.js';
+import { topicQuestions } from './topics.js';
 import { download, fillPrintArea } from './export.js';
-import { CATEGORIES, CONTEXT, EXTRA } from './words.js';
 import { findFlags } from './flags.js';
 import { SAMPLES } from './samples.js';
+import { $, make, button, copy } from './dom.js';
+import { renderQuestions, renderBrief, renderAnalysis, groupByQuote, resetViews } from './views.js';
+import { buildTree, startTree, jump } from './tree.js';
 
 const MAX_LENGTH = 10000;
-const LABELS = { confirmed: 'Confirmed', user: 'Confirmed by you', unclear: 'Unclear', review: 'Needs review', superseded: 'Set aside by you' };
-const $ = (id) => document.getElementById(id);
 
 let original = '';
 let items = [];
 let conflicts = [];
 let flags = [];
-let advice = null; // model questions, risks and ideas; null in rules-only mode
+let advice = null; // model questions, risks and ideas; null for an automatic draft
 let edited = false; // true once the user has changed anything
-
-// Creates an element. textContent means pasted text is never run as HTML.
-function make(tag, text, className) {
-  const element = document.createElement(tag);
-  if (text !== undefined) element.textContent = text;
-  if (className) element.className = className;
-  return element;
-}
+let shown = false; // true once there are results on screen
+let analysisNodes = [];
+let briefNodes = [];
 
 // The original is cut wherever a quote or a flagged word starts or ends.
-function renderOriginal() {
-  const box = $('original');
-  box.replaceChildren();
+function originalView() {
+  const box = make('div');
+  box.id = 'original';
   const quoted = items.filter((item) => item.start >= 0);
   const cuts = [...new Set([0, original.length, ...[...quoted, ...flags].flatMap((x) => [x.start, x.end])])]
     .sort((a, b) => a - b);
@@ -44,217 +40,180 @@ function renderOriginal() {
     const flagged = flags.some((flag) => covers(flag, from, to));
     if (status || flagged) box.append(make('mark', text, [status, flagged && 'flag'].filter(Boolean).join(' ')));
     else box.append(text);
-    // Label a highlight where it ends, so colour is not the only signal.
-    if (status && !quoted.some((item) => item.start < to && item.end > to)) {
-      box.append(make('span', `[${LABELS[status]}]`, 'tag'));
-    }
   });
+  return box;
 }
 
-function renderFlags() {
-  const unique = [...new Map(flags.map((f) => [f.word.toLowerCase(), f])).values()];
-  $('flag-section').hidden = !unique.length;
-  $('flags').replaceChildren(...unique.map((flag) => {
-    const row = make('li', undefined, 'card');
-    row.append(make('strong', `"${flag.word}"`), make('span', ` ${flag.kind}`, 'note'), make('div', flag.question));
-    const button = make('button', 'Copy question');
-    button.type = 'button';
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(`You wrote "${flag.word}". ${flag.question}`);
-        button.textContent = 'Copied';
-      } catch {
-        button.textContent = 'Could not copy';
-      }
-    });
-    row.append(button);
-    return row;
-  }));
-}
+const missing = () => topicQuestions(items, openConflicts(conflicts));
+const risks = () => [...codeRisks(original), ...(advice?.risks || [])];
+const questions = () => questionList(items, openConflicts(conflicts), advice);
+// rulesOnly is false so the documents carry no technical notes; the page says "Automatic draft".
+const extras = () => ({ original, advice, rulesOnly: false });
+const briefText = () => internalDocument(items, openConflicts(conflicts), extras());
+const messageText = () => clientDocument(items, openConflicts(conflicts), extras());
 
-function renderCard(item) {
-  const card = make('div', undefined, 'card');
-  const invented = item.start === -1;
-  card.append(make('strong', [LABELS[item.status], ...(item.labels || [])].join(' · ')));
-  if (invented) card.append(make('div', 'Model suggestion. These are not the client\'s words:', 'note'));
-  card.append(make('blockquote', item.quote));
-  if (item.who) card.append(make('div', `Responsible: ${item.who}${item.due ? `, ${item.due}` : ''}`, 'note'));
-  if (item.tags?.length) card.append(make('div', `Held: ${item.tags.join(', ')}`, 'held'));
-  if (item.value && item.value !== item.quote) card.append(make('div', `Model read this as: ${item.value}`, 'note'));
-  if (item.reasons.length) card.append(make('div', item.reasons.join('. '), 'note'));
+const actions = {
+  setCategory: (item, category) => change(() => { item.category = category; }),
+  toggle: (item) => change(() => { item.status = ['confirmed', 'user'].includes(item.status) ? 'unclear' : 'user'; }),
+  remove: (item) => change(() => { items = items.filter((i) => i !== item); }),
+  choose: (index, side) => change(() => { items = chooseSide(items, conflicts, index, side); }),
+};
 
-  const label = make('label', 'Category');
-  const select = make('select');
-  if (!item.category) select.add(new Option('Choose a category', ''));
-  for (const [key, name] of [...CATEGORIES, CONTEXT, ...EXTRA]) select.add(new Option(name, key));
-  select.value = item.category || '';
-  select.disabled = item.locked;
-  select.addEventListener('change', () => change(() => { item.category = select.value || null; }));
-  label.append(select);
-  card.append(label);
-
-  if (!item.locked && !invented) {
-    const confirmed = isConfirmed(item);
-    const toggle = make('button', confirmed ? 'Move to Unclear' : 'Mark as confirmed');
-    toggle.type = 'button';
-    const conflicted = inOpenConflict(item, conflicts);
-    toggle.disabled = !confirmed && (!item.category || conflicted);
-    if (conflicted) card.append(make('div', 'Choose between the two statements under Possible conflicts first.', 'note'));
-    toggle.addEventListener('click', () => change(() => { item.status = confirmed ? 'unclear' : 'user'; }));
-    card.append(toggle);
-  }
-  const remove = make('button', 'Delete');
-  remove.type = 'button';
-  remove.addEventListener('click', () => change(() => { items = items.filter((i) => i !== item); }));
-  card.append(remove);
-  return card;
-}
-
-function renderItems() {
-  const box = $('items');
-  box.replaceChildren();
-  const groups = [...CATEGORIES, CONTEXT, ...EXTRA, [null, 'General (no category yet)']];
-  for (const [key, name] of groups) {
-    const list = items.filter((item) => item.category === key);
-    if (!list.length && !CATEGORIES.some(([k]) => k === key)) continue;
-    box.append(make('h3', name));
-    if (!list.length) box.append(make('p', 'Missing: To be confirmed', 'note'));
-    else box.append(...list.map(renderCard));
-  }
-  const count = items.filter(isConfirmed).length;
-  $('status').textContent = `${count} confirmed, ${items.length - count} to check.`;
-}
-
-function renderSummary() {
-  $('readiness').textContent = `${readiness(items)}.`;
-  $('checklist').replaceChildren(...buildChecklist(items).map((row) => make('li', `${row.name}: ${row.state}`)));
-  renderConflicts();
-}
-
-function renderConflicts() {
-  $('conflict-section').hidden = !openConflicts(conflicts).length;
-  $('conflicts').replaceChildren(...conflicts.map((c, index) => {
-    if (c.resolved) return null;
-    const same = c.a.start === c.b.start;
-    const box = make('li', undefined, 'card');
-    box.append(make('p', same ? `This sentence gives two answers about ${c.label}. Which applies?`
-      : `Which applies for ${c.label}?`, 'conflict-question'));
-    const pair = make('div', undefined, 'pair');
-    for (const [side, name] of same ? [['a', 'I have checked this']] : [['a', 'Use the first'], ['b', 'Use the second']]) {
-      const column = make('div');
-      const button = make('button', name);
-      button.type = 'button';
-      button.addEventListener('click', () => change(() => { items = chooseSide(items, conflicts, index, side); }, true));
-      column.append(make('blockquote', c[side].quote), button);
-      pair.append(column);
-    }
-    box.append(pair);
-    return box;
-  }).filter(Boolean));
+function updateTree() {
+  buildTree([
+    { id: 'input', label: 'Project request' },
+    { id: 'questions-section', label: 'Client questions' },
+    { id: 'brief-section', label: 'Internal brief', children: briefNodes.map((s) => ({ id: s.id, label: s.title })) },
+    { id: 'analysis-section', label: 'Detailed analysis', children: analysisNodes.flatMap((part) => [
+      { id: part.id, label: part.label, children: part.children }]) },
+  ]);
 }
 
 function render() {
-  renderOriginal();
-  renderFlags();
-  renderItems();
-  renderSummary();
+  analysisNodes = renderAnalysis({ items, conflicts, flags, missing: missing(), risks: risks(),
+    readiness: readiness(items), original: originalView() }, actions);
 }
 
-const extras = () => ({ original, advice, rulesOnly: !advice });
-const briefText = () => internalDocument(items, openConflicts(conflicts), extras());
-const questionsText = () => clientDocument(items, openConflicts(conflicts), extras());
-
-// True if the user has typed in either document.
-function hasTypedEdits() {
-  return $('brief').value !== briefText() || $('questions').value !== questionsText();
-}
-
-function fillText() {
+// Fills both documents and the two views made from them.
+function fillDocuments() {
+  $('questions').value = messageText();
   $('brief').value = briefText();
-  $('questions').value = questionsText();
-  const extra = questionList(items, openConflicts(conflicts), advice).length - MAX_QUESTIONS;
+  renderQuestions(questions().slice(0, MAX_QUESTIONS));
+  briefNodes = renderBrief($('brief').value);
+  const extra = questions().length - MAX_QUESTIONS;
   $('more').textContent = extra > 0 ? `${extra} lower-priority question(s) not listed.` : '';
-  $('copied').textContent = '';
-  $('copied-questions').textContent = '';
 }
 
-// Every move or delete goes through here so the screen and brief stay in step.
+const hasTypedEdits = () => shown && ($('brief').value !== briefText() || $('questions').value !== messageText());
+
+// Every move or delete goes through here so the whole page stays in step.
 function change(action) {
-  if (hasTypedEdits() && !confirm('This rebuilds the brief and questions and removes your typed edits. Continue?')) {
+  if (hasTypedEdits() && !confirm('This rebuilds the brief and message and removes your typed edits. Continue?')) {
     render();
+    updateTree();
     return;
   }
   action();
   edited = true;
+  const at = scrollY;
   render();
-  fillText();
-  $('status').focus(); // keeps keyboard users in the review list
+  fillDocuments();
+  updateTree();
+  $('status').focus({ preventScroll: true });
+  scrollTo(0, at);
 }
 
-async function review() {
-  const text = $('message').value;
-  $('error').textContent = '';
-  if (!text.trim()) {
-    $('error').textContent = 'Paste a message first, or choose a sample.';
-    return;
-  }
-  if (text.length > MAX_LENGTH) {
-    $('error').textContent = `The message is too long (limit ${MAX_LENGTH} characters).`;
-    return;
-  }
-  const typed = !$('results').hidden && hasTypedEdits();
-  if ((edited || typed) && !confirm('Reviewing again replaces your edits. Continue?')) return;
-
-  const button = $('analyse');
-  button.disabled = true;
-  button.textContent = 'Reviewing...';
-  let proposals = null;
-  let reply = null;
-  try {
-    reply = await requestProposals(text);
-    proposals = reply.items;
-  } catch (error) {
-    $('error').textContent = `${error.message} Showing rules-only results instead.`;
-  }
-  button.disabled = false;
-  button.textContent = 'Review request';
-
+function show(text, reply) {
   original = text;
   advice = reply && acceptAdvice(text, reply);
-  $('rules-only').hidden = proposals !== null;
-  items = proposals ? fromModel(original, proposals) : rulesOnly(original);
+  items = reply ? fromModel(original, reply.items) : rulesOnly(original);
   conflicts = findConflicts(original);
   flags = findFlags(original);
   applyConflicts(items, conflicts);
   edited = false;
+  resetViews();
   render();
-  fillText();
+  fillDocuments();
+  shown = true;
+  $('draft-note').hidden = reply !== null;
   $('results').hidden = false;
+  $('tree').hidden = false;
+  $('shell').classList.add('with-tree');
+  updateTree();
   $('stale').hidden = $('message').value === original;
 }
 
-async function copyFrom(boxId, messageId) {
-  try {
-    await navigator.clipboard.writeText($(boxId).value);
-    $(messageId).textContent = 'Copied.';
-  } catch {
-    $(boxId).select();
-    $(messageId).textContent = 'Could not copy. The text is selected, so copy it yourself.';
+function showError(message, offerDraft = false) {
+  $('error-text').textContent = message;
+  $('retry').hidden = false;
+  $('use-draft').hidden = !offerDraft;
+  $('error').hidden = false;
+}
+
+async function analyse() {
+  if ($('analyse').disabled) return;
+  const text = $('message').value;
+  $('error').hidden = true;
+  if (!text.trim()) {
+    showError('Paste the client\'s message first, or choose a sample.');
+    $('retry').hidden = true;
+    return;
   }
+  if (text.length > MAX_LENGTH) {
+    showError(`The message is too long. The limit is ${MAX_LENGTH.toLocaleString('en-IN')} characters.`);
+    $('retry').hidden = true;
+    return;
+  }
+  if ((edited || hasTypedEdits()) && !confirm('Analysing again replaces your edits. Continue?')) return;
+
+  const control = $('analyse');
+  control.disabled = true;
+  control.textContent = 'Analysing...';
+  let reply = null;
+  let failed = false;
+  try {
+    reply = await requestProposals(text);
+  } catch (error) {
+    // 503 means this site has no model set up, which is not a failure of this request.
+    failed = error.status !== 503;
+  }
+  control.disabled = false;
+  control.textContent = 'Analyse project';
+
+  // Keep good results on screen rather than replace them with something weaker.
+  if (failed && shown) {
+    showError('The analysis could not be completed. Your previous results are still shown.', true);
+    return;
+  }
+  try {
+    show(text, reply);
+  } catch (error) {
+    console.error(error);
+    showError('Something went wrong while analysing this message.');
+    return;
+  }
+  if (failed) showError('The full analysis could not be completed, so the results below are a basic draft.');
+  else jump('questions-section');
+}
+
+function analysisText() {
+  const groups = groupByQuote(items, conflicts);
+  const block = (title, lines) => (lines.length ? ['', title, ...lines] : []);
+  const rows = (bucket) => groups.filter((g) => g.bucket === bucket).map((g) => `${g.status}: ${g.quote}`);
+  return [
+    ...block('PAY ATTENTION', [...openConflicts(conflicts).map((c) => `Contradiction: ${c.a.quote} / ${c.b.quote}`),
+      ...missing().map((m) => `Missing: ${m.gap}`), ...rows('attention'), ...risks()]),
+    ...block('ALREADY COVERED', rows('covered')),
+    ...block('OTHER OBSERVATIONS', rows('other')),
+  ].join('\n');
+}
+
+function onInput() {
+  const length = $('message').value.length;
+  $('count').textContent = `${length.toLocaleString('en-IN')} / ${MAX_LENGTH.toLocaleString('en-IN')}`;
+  $('stale').hidden = !shown || $('message').value === original;
 }
 
 for (const [name, text] of Object.entries(SAMPLES)) {
-  const button = make('button', name);
-  button.type = 'button';
-  button.addEventListener('click', () => {
-    $('message').value = text;
-    $('message').dispatchEvent(new Event('input'));
-  });
-  $('samples').append(button);
+  $('samples').append(button(name, () => { $('message').value = text; onInput(); }));
 }
-$('analyse').addEventListener('click', review);
-$('copy-brief').addEventListener('click', () => copyFrom('brief', 'copied'));
-$('copy-questions').addEventListener('click', () => copyFrom('questions', 'copied-questions'));
+$('message').addEventListener('input', onInput);
+$('message').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) analyse(); });
+$('analyse').addEventListener('click', analyse);
+$('retry').addEventListener('click', analyse);
+$('reanalyse').addEventListener('click', analyse);
+$('use-draft').addEventListener('click', () => {
+  if ((edited || hasTypedEdits()) && !confirm('This replaces your edits. Continue?')) return;
+  $('error').hidden = true; show($('message').value, null);
+  jump('questions-section');
+});
+$('clear').addEventListener('click', () => { $('message').value = ''; $('error').hidden = true; onInput(); $('message').focus(); });
+
+$('brief').addEventListener('input', () => { briefNodes = renderBrief($('brief').value); updateTree(); });
+$('copy-all').addEventListener('click', () => copy(questions().slice(0, MAX_QUESTIONS).map((q, i) => `${i + 1}. ${q.text}`).join('\n\n'), 'Questions copied'));
+$('copy-questions').addEventListener('click', () => copy($('questions').value, 'Client message copied'));
+$('copy-brief').addEventListener('click', () => copy($('brief').value, 'Brief copied'));
+$('copy-analysis').addEventListener('click', () => copy(`${$('brief').value}\n${analysisText()}\n\nCLIENT MESSAGE\n${$('questions').value}`, 'Full analysis copied'));
 for (const [boxId, name, style] of [['brief', 'brief', 'internal'], ['questions', 'questions', 'client']]) {
   $(`save-${name}`).addEventListener('click', () => download(`briefready-${name}.txt`, $(boxId).value));
   $(`print-${name}`).addEventListener('click', () => {
@@ -262,6 +221,4 @@ for (const [boxId, name, style] of [['brief', 'brief', 'internal'], ['questions'
     window.print();
   });
 }
-$('message').addEventListener('input', () => {
-  $('stale').hidden = $('results').hidden || $('message').value === original;
-});
+startTree();

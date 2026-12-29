@@ -25,7 +25,7 @@ test('rules mode: answered facts are not asked back, and all facts and risks app
   for (const fact of ['Vue', '$4,500', '900 users', 'logo']) assert.ok(client.includes(fact), fact);
   const notes = internalDocument(items, [], { original: text, rulesOnly: true });
   for (const part of [/RULES ONLY/, /Data protection:/, /Budget:/, /Timeline:/, /You: the development team/]) assert.match(notes, part);
-  assert.doesNotMatch(notes, /could not place/);
+  assert.doesNotMatch(notes, /Not placed in an area/);
 });
 
 test('invented numbers, duplicates and markdown are removed from advice', () => {

@@ -33,7 +33,7 @@ export function fromModel(original, proposals) {
       // Hide a rule finding only if the model covered the same area, or the whole sentence.
       && (item.category === rule.category || (!rule.category && item.start <= rule.start && item.end >= rule.end - 1))))
     .map((rule) => (rule.locked ? rule
-      : { ...rule, reasons: [...rule.reasons, 'Found by the rules, not listed by the model'] }));
+      : { ...rule, reasons: [...rule.reasons, 'Check this one yourself'] }));
   // The model may lower trust, never raise it. An actor counts only if the client wrote it.
   for (const item of checked) {
     const p = proposals.find((x) => x.quote === item.quote && x.category === item.category)
@@ -61,6 +61,8 @@ export async function requestProposals(message, fetcher = fetch) {
     body: JSON.stringify({ message }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !Array.isArray(data.items)) throw new Error(data.error || 'The model could not be reached.');
+  if (!response.ok || !Array.isArray(data.items)) {
+    throw Object.assign(new Error(data.error || 'The model could not be reached.'), { status: response.status });
+  }
   return data;
 }

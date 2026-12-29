@@ -64,7 +64,7 @@ function classify(raw, heading) {
   }
 
   if (reasons.length) return { status: 'unclear', categories, reasons };
-  if (!categories.length) return { status: 'review', categories, reasons: ['The rules could not place this in a category'] };
+  if (!categories.length) return { status: 'review', categories, reasons: ['Not placed in an area yet'] };
   return { status: 'confirmed', categories, reasons };
 }
 
