@@ -1,4 +1,4 @@
-// Prints both documents for each message. Uses the real model if ANTHROPIC_API_KEY is set.
+// Prints both documents for each message. Uses the real model if GEMINI_API_KEY is set.
 //   node eval/try.js            the five sample projects
 //   node eval/try.js my.txt     your own message
 import { readFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { clientDocument, internalDocument } from '../public/js/documents.js';
 const file = process.argv[2];
 const cases = file ? { [file]: await readFile(file, 'utf8') }
   : JSON.parse(await readFile(new URL('./projects.json', import.meta.url), 'utf8'));
-const key = process.env.ANTHROPIC_API_KEY;
+const key = process.env.GEMINI_API_KEY;
 for (const [name, original] of Object.entries(cases)) {
   let reply = null;
   try { if (key) reply = await propose(original, key); } catch (error) { console.log(`Model failed: ${error.message}`); }
