@@ -16,19 +16,19 @@ export const CONTEXT = ['context', 'Audience and goal'];
 
 // Words that show a sentence is about a category.
 export const CUES = {
-  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
+  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
   content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
-  timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
+  timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi|end of (?:(?:this|next|the) )?(?:week|month|year)|next (?:week|month))\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
   done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on)\b/i,
 };
 
-export const VAGUE = /\b(modern|simple|clean|nice|good|better|best|beautiful|attractive|professional|user[- ]friendly|fast|quick(?:ly)?|soon|asap|urgent(?:ly)?|some|few|several|many|basic|standard|proper(?:ly)?|premium|cool|catchy|stuff|something|and so on|no rush|etc)\b/i;
+export const VAGUE = /\b(modern|simple|clean|nice|good|better|best|beautiful|attractive|professional|user[- ]friendly|elegant|minimal(?:ist(?:ic)?)?|fast|quick(?:ly)?|soon|asap|urgent(?:ly)?|some|few|several|many|basic|standard|proper(?:ly)?|premium|cool|catchy|stuff|something|and so on|no rush|etc)\b/i;
 
-export const HEDGE = /\b(maybe|perhaps|might|possibly|probably|if possible|if you can|around|roughly|approx|approximately|ideally|preferably|not sure|i think|we think|could)\b|\babout (?=\d|₹|\$|rs|a (?:week|month))/i;
+export const HEDGE = /\b(maybe|perhaps|might|possibly|probably|if possible|if you can|around|roughly|approx|approximately|ideally|preferably|prefer(?:red)?|open to|not sure|i think|we think|could)\b|\babout (?=\d|₹|\$|rs|a (?:week|month))/i;
 
 export const MAY = /\bmay\b(?!\s+\d)/; // lower-case "may", not the month "May"
 

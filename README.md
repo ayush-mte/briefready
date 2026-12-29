@@ -88,7 +88,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 What was checked:
 
-- `npm test`: 46 tests pass, including one for each reported bug. The model is faked in every test.
+- `npm test`: 49 tests pass, including one for each reported bug. The model is faked in every test.
 - Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; rules-only mode confirmed nothing.
 - `node eval/run.js` (rules only, 10 development messages): 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. Nothing is confirmed in this mode, so it says nothing about wrong confirmations. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 
