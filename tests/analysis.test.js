@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyse } from '../public/js/rules.js';
-import { findConflicts, applyConflicts, openConflicts } from '../public/js/conflicts.js';
+import { findConflicts, applyConflicts, openConflicts, chooseSide } from '../public/js/conflicts.js';
 import { buildQuestions } from '../public/js/questions.js';
 import { internalDocument, clientDocument } from '../public/js/documents.js';
 import { SAMPLES } from '../public/js/samples.js';
 
 function run(text) {
   const items = analyse(text);
-  const conflicts = findConflicts(items);
+  const conflicts = findConflicts(text);
   applyConflicts(items, conflicts);
   return { items, conflicts };
 }
@@ -40,8 +40,9 @@ test('the same fact written twice is not a conflict', () => {
 
 test('a conflict closes when the user confirms one side', () => {
   const { items, conflicts } = run('I want a 1 page website. It should have 5 pages.');
-  items[1].status = 'user';
-  assert.equal(openConflicts(items, conflicts).length, 0);
+  const after = chooseSide(items, conflicts, 0, 'b');
+  assert.equal(openConflicts(conflicts).length, 0);
+  assert.deepEqual(after.map((i) => i.status), ['superseded', 'user']);
 });
 
 test('very short messages do not crash or invent', () => {

@@ -5,7 +5,8 @@ export const isConfirmed = (item) => item.status === 'confirmed' || item.status 
 // One row per category, so nothing is silently left out.
 export function buildChecklist(items) {
   return CATEGORIES.map(([key, name]) => {
-    const list = items.filter((item) => item.category === key && item.start !== -1);
+    const list = items.filter((item) => item.category === key && item.start !== -1
+      && item.status !== 'superseded');
     const state = list.some((item) => item.status === 'unclear') ? 'Unclear'
       : list.some(isConfirmed) ? 'Confirmed'
       : list.length ? 'Needs review' : 'Missing';

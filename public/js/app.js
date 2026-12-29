@@ -2,13 +2,13 @@ import { rulesOnly, fromModel, requestProposals } from './pipeline.js';
 import { buildChecklist, isConfirmed, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 import { internalDocument, clientDocument } from './documents.js';
-import { findConflicts, applyConflicts, openConflicts } from './conflicts.js';
+import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
 import { download, fillPrintArea } from './export.js';
 import { CATEGORIES, CONTEXT } from './words.js';
 import { SAMPLES } from './samples.js';
 
 const MAX_LENGTH = 10000;
-const LABELS = { confirmed: 'Confirmed', user: 'Confirmed by you', unclear: 'Unclear', review: 'Needs review' };
+const LABELS = { confirmed: 'Confirmed', user: 'Confirmed by you', unclear: 'Unclear', review: 'Needs review', superseded: 'Set aside by you' };
 const $ = (id) => document.getElementById(id);
 
 let original = '';
@@ -34,7 +34,7 @@ function renderOriginal() {
   }
   let position = 0;
   for (const [start, list] of [...spans].sort((a, b) => a[0] - b[0])) {
-    const status = ['review', 'unclear', 'user', 'confirmed'].find((s) => list.some((i) => i.status === s));
+    const status = ['review', 'unclear', 'user', 'confirmed', 'superseded'].find((s) => list.some((i) => i.status === s));
     box.append(original.slice(position, start));
     box.append(make('mark', original.slice(start, list[0].end), status));
     box.append(make('span', `[${LABELS[status]}]`, 'tag'));
@@ -67,7 +67,9 @@ function renderCard(item) {
     const confirmed = isConfirmed(item);
     const toggle = make('button', confirmed ? 'Move to Unclear' : 'Mark as confirmed');
     toggle.type = 'button';
-    toggle.disabled = !confirmed && !item.category;
+    const conflicted = inOpenConflict(item, conflicts);
+    toggle.disabled = !confirmed && (!item.category || conflicted);
+    if (conflicted) card.append(make('div', 'Choose between the two statements under Possible conflicts first.', 'note'));
     toggle.addEventListener('click', () => change(() => { item.status = confirmed ? 'unclear' : 'user'; }));
     card.append(toggle);
   }
@@ -96,9 +98,29 @@ function renderItems() {
 function renderSummary() {
   $('readiness').textContent = `${readiness(items)}.`;
   $('checklist').replaceChildren(...buildChecklist(items).map((row) => make('li', `${row.name}: ${row.state}`)));
-  const open = openConflicts(items, conflicts);
-  $('conflict-section').hidden = !open.length;
-  $('conflicts').replaceChildren(...open.map((c) => make('li', `${c.label}: "${c.quoteA}" and "${c.quoteB}"`)));
+  renderConflicts();
+}
+
+function renderConflicts() {
+  $('conflict-section').hidden = !openConflicts(conflicts).length;
+  $('conflicts').replaceChildren(...conflicts.map((c, index) => {
+    if (c.resolved) return null;
+    const same = c.a.start === c.b.start;
+    const box = make('li', undefined, 'card');
+    box.append(make('p', same ? `This sentence gives two answers about ${c.label}. Which applies?`
+      : `Which applies for ${c.label}?`, 'conflict-question'));
+    const pair = make('div', undefined, 'pair');
+    for (const [side, name] of same ? [['a', 'I have checked this']] : [['a', 'Use the first'], ['b', 'Use the second']]) {
+      const column = make('div');
+      const button = make('button', name);
+      button.type = 'button';
+      button.addEventListener('click', () => change(() => { items = chooseSide(items, conflicts, index, side); }, true));
+      column.append(make('blockquote', c[side].quote), button);
+      pair.append(column);
+    }
+    box.append(pair);
+    return box;
+  }).filter(Boolean));
 }
 
 function render() {
@@ -107,8 +129,8 @@ function render() {
   renderSummary();
 }
 
-const briefText = () => internalDocument(items, openConflicts(items, conflicts));
-const questionsText = () => clientDocument(items, openConflicts(items, conflicts));
+const briefText = () => internalDocument(items, openConflicts(conflicts));
+const questionsText = () => clientDocument(items, openConflicts(conflicts));
 
 // True if the user has typed in either document.
 function hasTypedEdits() {
@@ -118,7 +140,7 @@ function hasTypedEdits() {
 function fillText() {
   $('brief').value = briefText();
   $('questions').value = questionsText();
-  const extra = buildQuestions(items, openConflicts(items, conflicts)).length - MAX_QUESTIONS;
+  const extra = buildQuestions(items, openConflicts(conflicts)).length - MAX_QUESTIONS;
   $('more').textContent = extra > 0 ? `${extra} lower-priority question(s) not listed.` : '';
   $('copied').textContent = '';
   $('copied-questions').textContent = '';
@@ -166,7 +188,7 @@ async function review() {
   original = text;
   $('rules-only').hidden = proposals !== null;
   items = proposals ? fromModel(original, proposals) : rulesOnly(original);
-  conflicts = findConflicts(items);
+  conflicts = findConflicts(original);
   applyConflicts(items, conflicts);
   edited = false;
   render();

@@ -26,7 +26,9 @@ export function internalDocument(items, conflicts = []) {
   for (const [key, name] of CATEGORIES) lines.push('', `### ${name}`, ...orNone(confirmed(key)));
   lines.push('', '## Unclear (not agreed)', ...orNone(byStatus('unclear'), '- None found by the rules'));
   lines.push('', '## Possible conflicts', ...orNone(
-    conflicts.map((c) => `- ${c.label}: "${c.quoteA}" / "${c.quoteB}"`), '- None found by the rules'));
+    conflicts.map((c) => `- ${c.label}: "${c.a.quote}"${c.a.start === c.b.start ? '' : ` / "${c.b.quote}"`}`), '- None found by the rules'));
+  const aside = items.filter((i) => i.status === 'superseded').map((i) => `- "${i.quote}"`);
+  if (aside.length) lines.push('', '## Set aside by you after a conflict', ...unique(aside));
   lines.push('', '## Needs review', ...orNone(byStatus('review'), '- None'));
   lines.push('', '## Deliverables checklist');
   const work = items.filter((i) => ['deliverables', 'features'].includes(i.category) && isConfirmed(i));

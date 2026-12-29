@@ -25,9 +25,10 @@ const RANK = { Critical: 0, Important: 1, Optional: 2 };
 export function buildQuestions(items, conflicts = []) {
   const asked = new Set(); // sentences already quoted, so none is asked twice
   const questions = conflicts.map((c) => {
-    asked.add(c.quoteA).add(c.quoteB);
     return { priority: 'Critical', choices: [],
-      text: `You wrote "${c.quoteA}" and also "${c.quoteB}". Which should we follow?` };
+      text: c.a.start === c.b.start
+        ? `You wrote "${c.a.quote}", which gives two answers about ${c.label}. Which should we follow?`
+        : `You wrote "${c.a.quote}" and also "${c.b.quote}". Which should we follow?` };
   });
   // A payment feature with no provider named leaves a real decision open.
   const quotes = items.filter(isConfirmed).map((item) => item.quote).join(' ');
@@ -35,19 +36,21 @@ export function buildQuestions(items, conflicts = []) {
       && !items.some((item) => /razorpay|stripe|paypal|paytm|\bupi\b/i.test(item.quote) && item.start !== -1)) {
     questions.push({ priority: 'Important', choices: [], text: 'Which payment provider should be used?' });
   }
+  // Words already shown in a conflict question are not asked about again.
+  const inConflict = (quote) => conflicts.some((c) => c.a.quote.includes(quote) || c.b.quote.includes(quote));
   for (const [category, priority, missing, clarify, choices = []] of PLAN) {
     const list = items.filter((item) => item.category === category);
     const unclear = list.filter((item) => item.status === 'unclear');
-    const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote));
+    const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote) && !inConflict(quote));
     if (quotes.length) {
       quotes.forEach((quote) => asked.add(quote));
       const hints = HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q);
       const quoted = quotes.map((q) => `"${q}"`).join(' and ');
       questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
-    } else if (missing && !list.some(isConfirmed)) {
+    } else if (missing && !list.some(isConfirmed) && !conflicts.some((c) => c.category === category)) {
       // Something was said but not accepted: ask about those exact words.
       const said = list.find((item) => item.status === 'review' && !item.locked && item.start !== -1
-        && !asked.has(item.quote));
+        && !asked.has(item.quote) && !inConflict(item.quote));
       if (said) asked.add(said.quote);
       questions.push({ priority, choices,
         text: said ? `You wrote "${said.quote}". Can you confirm what you need here?` : missing });
