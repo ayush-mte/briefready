@@ -51,7 +51,7 @@ test('bug 4: 5 pages then 3 pages is a contradiction', () => {
 test('bug 5: ordering is proposed, and held back if unsupported', () => {
   const text = 'We sell candles and want people to order them online';
   const rules = rulesOnly(text).find((i) => i.category === 'features');
-  assert.equal(rules.status, 'review');
+  assert.equal(rules.status, 'confirmed');
   const one = (value, quote = 'order them online') =>
     fromModel(text, [{ category: 'features', quote, value }]).find((i) => i.category === 'features');
   assert.equal(one('order them online').status, 'confirmed');

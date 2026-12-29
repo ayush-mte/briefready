@@ -16,7 +16,7 @@ test('"before the end of next month" is a timeline', () => {
   assert.equal(one('timeline', 'before the end of next month').status, 'confirmed');
 });
 
-test('style words are flagged and hold their sentence', () => {
+test('style words are flagged and stay highlighted; named colours settle the direction', () => {
   assert.deepEqual(findFlags(text).map((f) => f.word), ['elegant', 'minimal']);
-  assert.equal(one('deliverables', 'black-and-white colour scheme').status, 'unclear');
+  assert.equal(one('deliverables', 'black-and-white colour scheme').status, 'confirmed');
 });

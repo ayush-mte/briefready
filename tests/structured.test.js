@@ -1,16 +1,14 @@
 // Clear, structured requests must give useful results. Proposals stand in for the model.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromModel, rulesOnly, isPickedUp } from '../public/js/pipeline.js';
+import { fromModel, rulesOnly } from '../public/js/pipeline.js';
 import { clientDocument } from '../public/js/documents.js';
 import { SAMPLES } from '../public/js/samples.js';
 
-test('rules-only: a detailed request is listed for checking, not asked line by line', () => {
+test('rules-only: a detailed request is confirmed, not asked back line by line', () => {
   const items = rulesOnly(SAMPLES.Detailed);
-  assert.ok(items.every((i) => i.status !== 'confirmed'));
-  assert.ok(items.filter(isPickedUp).length >= 9);
+  assert.ok(items.filter((i) => i.status === 'confirmed').length >= 9);
   const document = clientDocument(items);
-  assert.match(document, /Please check that I have these right/);
   assert.ok(!document.includes('Can you confirm what you need here'));
   assert.ok(!document.includes('Nothing is clear enough'));
 });

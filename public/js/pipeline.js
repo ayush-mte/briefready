@@ -4,13 +4,10 @@ import { checkProposals, checkProposal } from './check.js';
 import { readSentences } from './rules.js';
 import { responsibility } from './who.js';
 
-import { RULES_ONLY, isPickedUp } from './words.js';
-export { RULES_ONLY, isPickedUp };
 
+// Without the model, a sentence that passes the same checks in rules.js is Confirmed.
 export function rulesOnly(original) {
-  return analyse(original).map((item) => (item.status === 'confirmed'
-    ? { ...item, status: 'review', reasons: [RULES_ONLY] }
-    : item));
+  return analyse(original);
 }
 
 // The model proposes; check.js decides. Sentences the model skipped are still
@@ -30,10 +27,11 @@ export function fromModel(original, proposals) {
       if (!listed) checked.push(checkProposal(original, { category, quote, value: quote }));
     }
   }
+  // A rejected proposal must not hide a clear statement the rules found.
   const skipped = rulesOnly(original)
-    .filter((rule) => !checked.some((item) => item.start < rule.end && item.end > rule.start))
+    .filter((rule) => !checked.some((item) => item.status !== 'review' && item.start < rule.end && item.end > rule.start))
     .map((rule) => (rule.locked ? rule
-      : { ...rule, reasons: [...rule.reasons.filter((r) => r !== RULES_ONLY), 'The model did not list this'] }));
+      : { ...rule, reasons: [...rule.reasons, 'Found by the rules, not listed by the model'] }));
   return [...checked, ...skipped].map((item, id) => ({ ...item, id }));
 }
 

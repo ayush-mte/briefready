@@ -4,7 +4,8 @@ import * as W from './words.js';
 import { responsibility } from './who.js';
 
 // heading is the category of the list the sentence sits in, 'unknown', or null.
-function classify(sentence, heading) {
+function classify(raw, heading) {
+  const sentence = W.settled(raw);
   let categories = Object.keys(W.CUES).filter((key) => W.CUES[key].test(sentence));
   // "Priya will approve the design" is about approval, not a request for a design.
   if ((categories.includes('ownership') || categories.includes('done')) && !W.BUILD_VERB.test(sentence)) {

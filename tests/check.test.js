@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { checkProposal } from '../public/js/check.js';
 import { fromModel, rulesOnly } from '../public/js/pipeline.js';
 import { internalDocument, clientDocument } from '../public/js/documents.js';
-import { SAMPLES } from '../public/js/samples.js';
 
 const check = (message, category, quote, value = quote) => checkProposal(message, { category, quote, value });
 const PAY = 'Build a website with payment integration.';
@@ -53,17 +52,16 @@ test('invented items are kept away from the client and do not fill an area', () 
   assert.match(internalDocument(items), /NOT in the client's message: Budget is 50000/);
 });
 
-test('sentences the model skipped are still shown and not confirmed', () => {
+test('sentences the model skipped are still shown and checked by the rules', () => {
   const items = fromModel(`${PAY}\nWe need a blog.`, [{ category: 'features', quote: 'payment integration', value: 'payment integration' }]);
   const skipped = items.find((i) => i.quote === 'We need a blog.');
-  assert.equal(skipped.status, 'review');
+  assert.equal(skipped.status, 'confirmed');
   assert.ok(clientDocument(items).includes('Which payment provider'));
 });
 
-test('rules-only mode never confirms', () => {
-  for (const text of Object.values(SAMPLES)) {
-    assert.ok(rulesOnly(text).every((i) => i.status !== 'confirmed'));
-  }
+test('rules-only mode never confirms vague or hedged text', () => {
+  const items = rulesOnly('Maybe 4 pages. Something professional. Budget not sure yet.');
+  assert.ok(items.every((i) => i.status !== 'confirmed'));
 });
 
 // Found while probing: these were all wrongly Confirmed before the fix.

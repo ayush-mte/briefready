@@ -117,7 +117,7 @@ test('quotes are exact and documents quote only the original', () => {
   }
 });
 
-test('at most 7 questions reach the client', () => {
+test('thin requests get the foundational reach the client', () => {
   const document = clientDocument(analyse('Build a website.'));
-  assert.equal((document.match(/Your answer:/g) || []).length, 7);
+  assert.equal((document.match(/Your answer:/g) || []).length, 6);
 });

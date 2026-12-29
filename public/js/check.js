@@ -7,7 +7,8 @@ import { responsibility } from './who.js';
 const all = (pattern) => new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
 
 // Check 3, run on the whole sentence. Each problem has a short tag and a detail.
-export function sentenceProblems(sentence, category, heading) {
+export function sentenceProblems(raw, category, heading) {
+  const sentence = W.settled(raw);
   const problems = [];
   for (const match of sentence.matchAll(all(W.VAGUE))) problems.push({ tag: 'vague', detail: `Vague word: "${match[0]}"` });
   const find = (pattern, tag, label) => {

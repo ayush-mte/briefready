@@ -1,4 +1,4 @@
-import { CATEGORIES, CONTEXT, isPickedUp } from './words.js';
+import { CATEGORIES, CONTEXT } from './words.js';
 import { isConfirmed, isSupplyDate, readiness } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 
@@ -53,17 +53,20 @@ export function internalDocument(items, conflicts = []) {
 
 // Friendly document to send to the client.
 export function clientDocument(items, conflicts = []) {
-  const understood = unique(items.filter(isConfirmed).map((i) => `- "${i.quote}"`));
-  const questions = buildQuestions(items, conflicts).slice(0, MAX_QUESTIONS);
-  const lines = ['# A few questions about your project', '',
-    'Thank you for your message. Before starting, I want to make sure I understand it correctly.',
-  ];
-  const picked = unique(items.filter(isPickedUp).map((i) => `- "${i.quote}"`));
-  if (understood.length || !picked.length) {
-    lines.push('', '## What I understood', ...orNone(understood, '- Nothing is clear enough to list yet.'));
+  const understood = [];
+  const listed = new Set();
+  for (const [key, name] of [...CATEGORIES, CONTEXT]) {
+    const lines = unique(items.filter((i) => i.category === key && isConfirmed(i) && !listed.has(i.quote)).map((i) => `- "${i.quote}"`));
+    lines.forEach((line) => listed.add(line.slice(3, -1)));
+    if (lines.length) understood.push('', `### ${name}`, ...lines);
   }
-  if (picked.length) lines.push('', '## Please check that I have these right', ...picked);
-  if (!questions.length) lines.push('', 'I have no questions from this check. Please confirm the points above.');
+  const questions = buildQuestions(items, conflicts).slice(0, MAX_QUESTIONS);
+  const lines = ['# Your project: what I understood', '',
+    'Thank you for your message. Before starting, I want to make sure I understand it correctly.',
+    ...understood,
+  ];
+  if (questions.length) lines.push('', '# What I still need to know');
+  else lines.push('', 'I have no questions from this check. Please confirm the points above.');
   let priority = '';
   questions.forEach((q, index) => {
     if (q.priority !== priority) {

@@ -33,6 +33,8 @@ function facts(text) {
     const unit = match[2].toLowerCase() === 'revision' ? 'round' : match[2].toLowerCase();
     add(`number of ${unit}s`, toNumber(match[1]), UNITS[unit]);
   }
+  const list = text.match(/(?:pages (?:should be|are|include)|contain|includes?|with)\s+((?:[A-Z][A-Za-z]*(?: [A-Z][a-z]+)?, )+[A-Z][A-Za-z]*(?: [A-Z][a-z]+)?,? and [A-Z][A-Za-z]*(?: [A-Z][a-z]+)?)/);
+  if (list && /\bpages?\b/i.test(text)) add('number of pages', list[1].split(/,\s*(?:and )?| and /).length, 'deliverables');
   if (/\b(deadline|deliver(?:y|ed)?|launch|finish|ready|live|need(?:ed)? (?:it|this) (?:in|within))\b/i.test(text)) {
     const duration = text.match(new RegExp(`\\b${NUM} (day|week|month)s?\\b`, 'i'));
     if (duration) add(`time in ${duration[2].toLowerCase()}s`, toNumber(duration[1]), 'timeline');
@@ -87,6 +89,10 @@ export function findConflicts(original) {
       }
     }
   });
+  // A window of days and "next month" may be two different deadlines.
+  const short = sentences.find((s) => /\bwithin \d+ days?\b/i.test(s.text));
+  const later = sentences.find((s) => /\b(launch|deadline|deliver|ready|live)\b[^.]*\bnext month\b/i.test(s.text));
+  if (short && later) add('the deadline', 'timeline', short, later);
   return conflicts;
 }
 

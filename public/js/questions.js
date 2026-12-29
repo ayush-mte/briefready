@@ -1,4 +1,5 @@
-import { HINGLISH, VAGUE, vagueQuestion, isPickedUp } from './words.js';
+import { HINGLISH, VAGUE, vagueQuestion, settled } from './words.js';
+import { detailQuestions } from './gaps.js';
 import { isConfirmed, isSupplyDate } from './brief.js';
 
 export const MAX_QUESTIONS = 7;
@@ -15,9 +16,9 @@ const PLAN = [
   ['done', 'Important', 'How will we both know the work is complete?', 'What exactly should be true for the work to count as complete?'],
   ['revisions', 'Important', 'How many rounds of changes should be included, and how should extra changes be handled?', 'How many rounds of changes do you expect?',
     ['1 round', '2 rounds', '3 rounds']],
-  ['ownership', 'Important', 'Who gives final approval, and who will own the finished files?', 'Who decides this, and who owns the result?'],
-  ['outOfScope', 'Optional', 'Is there anything that should not be included?', 'Should this be included or left out?'],
-  ['context', 'Optional', 'Who is this for, and what should it achieve?', 'Who is this for, and what should it achieve?'],
+  ['ownership', 'Important', null, 'Who decides this, and who owns the result?'],
+  ['outOfScope', 'Optional', null, 'Should this be included or left out?'],
+  ['context', 'Optional', null, 'Who is this for, and what should it achieve?'],
 ];
 const RANK = { Critical: 0, Important: 1, Optional: 2 };
 
@@ -31,7 +32,7 @@ export function buildQuestions(items, conflicts = []) {
         : `You wrote "${c.a.quote}" and also "${c.b.quote}". Which should we follow?` };
   });
   // A payment feature with no provider named leaves a real decision open.
-  const quotes = items.filter(isConfirmed).map((item) => item.quote).join(' ');
+  const quotes = items.filter((item) => isConfirmed(item) && item.category !== 'outOfScope').map((item) => item.quote).join(' ');
   if (/\bpayment (?:gateway|integration|option)|\bonline payments?\b/i.test(quotes)
       && !items.some((item) => /razorpay|stripe|paypal|paytm|\bupi\b/i.test(item.quote) && item.start !== -1)) {
     questions.push({ priority: 'Important', choices: [], text: 'Which payment provider should be used?' });
@@ -45,21 +46,18 @@ export function buildQuestions(items, conflicts = []) {
     const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote) && !inConflict(quote));
     if (quotes.length) {
       quotes.forEach((quote) => asked.add(quote));
-      const vague = quotes.flatMap((q) => [...q.matchAll(new RegExp(VAGUE.source, 'gi'))]).map((m) => vagueQuestion(m[0]));
+      const vague = quotes.flatMap((q) => [...settled(q).matchAll(new RegExp(VAGUE.source, 'gi'))]).map((m) => vagueQuestion(m[0]));
       const hints = [...new Set([...HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q),
         ...vague])];
+      if (quotes.some((q) => /\d\s*(?:-|–|to|or)\s*\d+\s*pages/i.test(q))) hints.unshift('How many pages exactly, and what should each one be?');
       const quoted = quotes.map((q) => `"${q}"`).join(' and ');
       questions.push({ priority, choices: [], text: `You wrote ${quoted}. ${hints.join(' ') || clarify}` });
-    } else if (missing && !list.some(isConfirmed) && !list.some(isPickedUp)
+    } else if (missing && !list.some((item) => item.start !== -1 && !item.locked)
       && !conflicts.some((c) => c.category === category)) {
-      // Picked-up points are listed for the client to check, not asked one by one.
-      // Something was said but not accepted: ask about those exact words.
-      const said = list.find((item) => item.status === 'review' && !item.locked && item.start !== -1
-        && !asked.has(item.quote) && !inConflict(item.quote));
-      if (said) asked.add(said.quote);
-      questions.push({ priority, choices,
-        text: said ? `You wrote "${said.quote}". Can you confirm what you need here?` : missing });
+      // Only a subject the message never mentions is asked about.
+      questions.push({ priority, choices, text: missing });
     }
   }
+  questions.push(...detailQuestions(items, conflicts));
   return questions.sort((a, b) => RANK[a.priority] - RANK[b.priority]);
 }

@@ -20,7 +20,7 @@ ANTHROPIC_API_KEY=your-key npm start    # http://localhost:3000
 npm test                                # no key needed, the model is faked
 ```
 
-Without a key the app runs in rules-only mode.
+Without a key the app runs in rules-only mode: sentences that pass the word-rule checks are Confirmed, and everything else is held.
 
 | Environment variable | Use |
 |---|---|
@@ -66,7 +66,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **No temperature, no tools.** Effort is `low`, `max_tokens` is 8,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
-- **Failure.** A short reason is shown, then clearly labelled rules-only results. Nothing is confirmed automatically; the user can read the picked-up points and confirm them. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
+- **Failure.** A short reason is shown, then clearly labelled rules-only results. Sentences that pass the word rules are Confirmed; vague, hedged or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key is set (no model call, the key is never shown).
 - **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
 - **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
 - Pasted text is inserted with `textContent`, under a Content Security Policy.
@@ -88,9 +88,9 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 
 What was checked:
 
-- `npm test`: 54 tests pass, including one for each reported bug. The model is faked in every test.
-- Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; rules-only mode confirmed nothing.
-- `node eval/run.js` (rules only, 10 development messages): 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. Nothing is confirmed in this mode, so it says nothing about wrong confirmations. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
+- `npm test`: 58 tests pass, including one for each reported bug. The model is faked in every test.
+- Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; no sideways scrolling after the audit fixes.
+- `node eval/run.js` (rules only, 10 development messages): 0 of 12 confirmed items wrong, 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 
 **Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
 
@@ -129,6 +129,7 @@ None recorded yet. The empty template is `USER_FEEDBACK.md`.
 | 20 test messages, 10 unseen | 10 development messages; 10 unseen still to be written | Must be written by someone who did not write the code |
 | 8-10 interviews | Not run | No findings are claimed |
 | User trials | Not run | Template added |
+| Rules-only mode confirms nothing | Rules-only confirms sentences that pass the checks | Clear requests were otherwise shown as unconfirmed when the model failed |
 | Four checks | Also hold history ("our old site had") | Found while testing |
 
 ## Roadmap

@@ -16,15 +16,23 @@ export const CONTEXT = ['context', 'Audience and goal'];
 
 // Words that show a sentence is about a category.
 export const CUES = {
-  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?|members?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
-  content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
+  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|colou?rs?|brand|style of|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog(?! posts?)|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|contact (?:us|form)|registration|register|(?:customers?|users?|visitors?) to [a-z]+|book a [a-z]+|product listings?|(?:users?|customers?|visitors?|members?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
+  content: /\b(\d+ products|content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
   timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi|end of (?:(?:this|next|the) )?(?:week|month|year)|next (?:week|month))\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
-  done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on|[\d,]+ words)\b/i,
+  done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on|is deployed|[\d,]+ words)\b/i,
 };
+
+// Style words are specific enough when colours are named, and "use our existing X" is a clear instruction.
+const COLOUR = /\b(brown|cream|black|white|red|blue|green|yellow|orange|pink|purple|grey|gray|beige|gold|navy|teal|maroon)\b/i;
+export function settled(sentence) {
+  let text = sentence.replace(/\b(use (?:our|the)) existing\b/gi, '$1');
+  if (COLOUR.test(text)) text = text.replace(/\b(minimal(?:ist(?:ic)?)?|simple|clean|elegant)\b/gi, '');
+  return text;
+}
 
 export const VAGUE = /\b(modern|simple|clean|nice|good|better|best|beautiful|attractive|professional|user[- ]friendly|elegant|minimal(?:ist(?:ic)?)?|fast|quick(?:ly)?|soon|asap|urgent(?:ly)?|some|few|several|many|basic|standard|proper(?:ly)?|premium|cool|catchy|stuff|something|and so on|no rush|etc)\b/i;
 
@@ -119,7 +127,3 @@ export const vagueQuestion = (word) => VAGUE_QUESTIONS.find(([pattern]) => patte
 
 // Lists under these headings need a second look. Other headings are treated as neutral.
 export const DOUBTFUL_HEADING = /\b(ideas?|later|future|optional|nice to have|maybe|wish ?list|phase (?:2|two)|competitors?|current|existing|old|dislikes?|avoid|references?|examples?|inspiration|questions?)\b/i;
-
-export const RULES_ONLY = 'Rules-only mode: nothing is confirmed automatically';
-// Found by the rules with no problem, waiting for the user to check it.
-export const isPickedUp = (item) => item.status === 'review' && item.reasons.length === 1 && item.reasons[0] === RULES_ONLY;
