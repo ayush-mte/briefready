@@ -17,20 +17,31 @@ export function acceptAdvice(original, data) {
     if (text && !invented(text, original) && !kept.some((k) => same(textOf(k), text))) kept.push(entry);
     return kept;
   }, []);
-  const questions = keep((data.questions || []).map((q) => ({ text: clean(q.text), why: clean(q.why), priority: q.priority, choices: [] })), (q) => q.text)
+  // Questions about something the message already states are dropped.
+  const known = [[/how much.*(budget|spend)|what is your budget/i, /[$₹]\s?\d/],
+    [/(what|which) (date|deadline)|when do you need/i, /\bwithin \w+ (days?|weeks?|months?)\b/i],
+    [/which country/i, JURISDICTION], [/how many exactly|what would that look like/i, /./]];
+  const fresh = (data.questions || []).filter((q) => !known.some(([asks, said]) => asks.test(q.text) && said.test(original)));
+  const questions = keep(fresh.map((q) => ({ text: clean(q.text), why: clean(q.why), priority: q.priority, choices: [] })), (q) => q.text)
     .sort((a, b) => RANK[a.priority] - RANK[b.priority]);
   return { questions, risks: keep((data.risks || []).map(clean), String), ideas: keep((data.ideas || []).map(clean), String).slice(0, 3) };
 }
 
-export const UNDECIDED = /\b(?:(?:have not|haven['’]t|not yet) (?:yet )?(?:finali[sz]ed|decided|chosen)|not (?:finali[sz]ed|decided)|undecided|to be decided)\b/i;
-export const HEALTH = /\b(health\w*|patients?|medical|clinic|hipaa|gdpr|data protection)\b/i;
+export const UNDECIDED = /\b(?:(?:have not|haven['’]t|not yet)\b[^.]*?\b(?:finali[sz]ed|decided|chosen|selected|purchased)|not (?:sure|finali[sz]ed|decided)|don['’]t know|undecided|to be decided)\b/i;
+export const DATA = /\b(health\w*|patients?|medical|hipaa|gdpr|data protection|personal data|payment information|phone numbers)\b/i;
+export const JURISDICTION = /\b(indian?|gdpr|hipaa|dpdp|european|EU)\b/i;
 
-// Raised by code in both modes, so they do not depend on the model.
+// Inferred by code in both modes. Each one shows the client's sentence behind it.
 export function codeRisks(original) {
+  const sentences = original.split(/(?<=[.!?])\s+|\n+/);
   const risks = [];
-  if (HEALTH.test(original)) risks.push('Data protection: this may involve health or personal data. Confirm which law applies and who is responsible for compliance before you quote.');
-  if (/\bbudget\b|[$₹]\s?\d/i.test(original)) risks.push('Budget: check that it covers every feature, testing, hosting and paid services. Price a smaller first version if it does not.');
-  if (/\b(launch|deadline|within \w+ (?:days?|weeks?|months?))\b/i.test(original)) risks.push('Timeline: check that the full list fits the date. Agree what can wait for a later version.');
-  if (UNDECIDED.test(original)) risks.push('Open choices: undecided items can change cost and time. Agree who decides them and by when.');
+  const add = (title, severity, pattern, why) => {
+    const found = sentences.find((s) => pattern.test(s));
+    if (found) risks.push(`${title}: inferred risk, ${severity}. Client wrote: ${found.trim()} ${why}`);
+  };
+  add('Data protection', 'high', DATA, 'Personal or payment data may bring legal duties. Agree what is stored and who is responsible before you quote.');
+  add('Budget', 'check', /\bbudget\b|[$₹]\s?\d/i, 'It may not cover the whole list, testing, hosting and paid services. Estimate first, then agree a smaller first version if needed.');
+  add('Timeline', 'check', /\bwithin \w+ (?:days?|weeks?|months?)\b|\bdeadline\b/i, 'The full list may not fit. Agree what can wait for a later version.');
+  add('Open choices', 'medium', UNDECIDED, 'This can change cost and time. Agree who decides and by when.');
   return risks;
 }

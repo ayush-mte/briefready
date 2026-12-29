@@ -22,6 +22,10 @@ function classify(raw, heading) {
   if (W.EXTRA_CUES.security.test(sentence) && !W.BUILD_VERB.test(sentence)) {
     categories = ['security', ...categories.filter((key) => !['deliverables', 'security'].includes(key))];
   }
+  // Images a user uploads are a feature, not material the client must supply.
+  if (categories.includes('features') && !duty?.supplies) categories = categories.filter((key) => key !== 'content');
+  if (!categories.length && W.EXTRA_CUES.security.test(sentence)) categories = ['security'];
+  if (!categories.length && /\bcoordinat/i.test(sentence)) categories = ['responsibility'];
   if (!categories.length && W.EXTRA_CUES.infrastructure.test(sentence)) categories = ['infrastructure'];
   if (!categories.length && W.CONTEXT_CUE.test(sentence)) categories = ['context'];
 

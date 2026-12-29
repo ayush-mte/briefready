@@ -1,0 +1,41 @@
+Hello,
+
+We are planning to launch an online food ordering platform for restaurants in Jaipur. We want something similar to Swiggy or Zomato, but initially focused on independent restaurants and small local food businesses.
+
+The platform should have four types of users: customers, restaurant owners, delivery partners and administrators.
+
+Customers should be able to create accounts, log in, browse restaurants, search for dishes, filter by cuisine and price, add items to their cart, place orders and track their orders. They should also be able to rate restaurants and leave reviews after receiving their orders.
+
+Restaurant owners should have individual dashboards where they can manage their menus, update prices, upload food images, accept or reject incoming orders and view their sales.
+
+Delivery partners should be able to receive delivery requests, accept jobs, view customer addresses and update delivery statuses. We would also like live location tracking if it is possible.
+
+Administrators should have complete control over the platform, including user management, restaurant approvals, order monitoring, complaints and commission management.
+
+We need online payments, cash on delivery, automatic order notifications and promotional discount codes. We would prefer Razorpay for payments, but we are open to alternatives if there is a better option.
+
+The website must work smoothly on mobile phones. We would eventually like Android and iOS applications too, but we are not sure whether these should be included in the first release.
+
+Our preferred technology is React and Node.js. We already have a domain name, but we haven't purchased hosting or selected a database. We expect the development team to recommend the infrastructure.
+
+We want to launch within 45 days. Our total initial budget is around ₹80,000, including development and deployment. However, we might be able to increase the budget if absolutely necessary.
+
+We expect approximately 2,000 customers and 50 restaurants during the first three months. We don't know how many concurrent users the system needs to support.
+
+We will provide our company logo, brand colours and restaurant onboarding contacts. The development team will handle the remaining content, UI design, development, deployment and technical documentation.
+
+We need the platform to be secure and reliable. Customer addresses, phone numbers and payment information must be protected. We also want to comply with all applicable Indian data protection and payment regulations.
+
+We would like the platform to be scalable because we may expand to other cities next year.
+
+Our operations manager, Rahul, will coordinate with the development team. I will personally approve the final product.
+
+We expect regular progress updates, preferably twice a week. Two major revision rounds are included in the project.
+
+The project will be considered complete when customers can successfully place orders, restaurants can manage incoming orders, delivery partners can update delivery statuses, and administrators can manage the platform. These workflows must be demonstrated on mobile and desktop.
+
+We would also like three months of free maintenance after launch.
+
+Please share your proposal and let us know if anything important is missing.
+
+Thanks.

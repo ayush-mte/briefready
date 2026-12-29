@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { CATEGORIES, CONTEXT, EXTRA } from '../public/js/words.js';
 
 export const MAX_LENGTH = 10000;
-export const MAX_TOKENS = 8000; // includes any thinking the model does
-const MAX_ITEMS = 60;
+export const MAX_TOKENS = 16000; // includes any thinking the model does
+const MAX_ITEMS = 150; // one item per fact, so long messages need room
 const CERTAINTY = ['stated', 'approximate', 'preferred', 'conditional', 'undecided', 'excluded', 'historical', 'possible_future'];
 const DEFAULT_MODEL = 'claude-haiku-5-5';
 const KEYS = [...CATEGORIES, CONTEXT, ...EXTRA].map(([key]) => key);
@@ -47,7 +47,7 @@ const Proposals = z.object({
     value: z.string().max(300),
     certainty: z.enum(CERTAINTY).optional(),
     actor: z.string().max(100).optional(),
-  }).strict()).max(MAX_ITEMS),
+  }).strict()),
   // Lengths are trimmed in public/js/advice.js, so one long line cannot sink the whole reply.
   questions: z.array(z.object({ text: z.string(), why: z.string(),
     priority: z.enum(['Critical', 'Important', 'Optional']) }).strict()).default([]),
@@ -68,7 +68,9 @@ Do not add names, numbers, brands or details that are not written. Do not fix sp
 One item per independent fact. A list of features gives one item per feature.
 Skip greetings and sign-offs. Return at most ${MAX_ITEMS} items. Cover every stated fact.
 Also return, in plain simple English with no markdown:
-- questions: at most 7 short questions for the client, only about things the message does not answer and
+- questions: name the thing being decided and offer choices where useful. Never ask How many exactly,
+  What would that look like, or for a budget, date, technology or country already written.
+  At most 7 short questions for the client, only about things the message does not answer and
   that change cost, time, scope or legal duty. Approximate or preferred is already an answer. Ask about
   undecided choices. why says why it matters.
 - risks: private notes for the freelancer (legal and data protection, budget against scope, timeline, unclear duties).
@@ -110,7 +112,7 @@ export async function propose(message, key, fetcher = fetch) {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21' },
     body: JSON.stringify(request),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(55_000),
   });
   if (!response.ok) {
     // The API's own error text says what is wrong (key, credit, model). It goes to the server log only.
@@ -122,7 +124,8 @@ export async function propose(message, key, fetcher = fetch) {
   const data = await response.json();
   if (data.stop_reason !== 'end_turn') throw new Error(`model stopped: ${data.stop_reason}`);
   const text = data.content?.find((block) => block.type === 'text')?.text;
-  return { ...Proposals.parse(JSON.parse(text)), model: request.model };
+  const reply = Proposals.parse(JSON.parse(text));
+  return { ...reply, items: reply.items.slice(0, MAX_ITEMS), model: request.model, usage: data.usage };
 }
 
 // A short reason that is safe to show. It never includes the message or the key.

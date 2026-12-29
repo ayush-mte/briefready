@@ -23,21 +23,21 @@ export const EXTRA = [
 export const EXTRA_CUES = {
   technical: /\b(react|vue|angular|node\.?js|wordpress|shopify|flutter|python|android|ios|frontend|backend|technology|framework)\b/i,
   integrations: /\b(payments?|razorpay|stripe|upi|sms|emails?|maps?|api|integrat\w*|notifications?|whatsapp)\b/i,
-  security: /\b(secure|security|privacy|data protection|compl(?:y|iance|iant)|gdpr|hipaa)\b/i,
-  infrastructure: /\b(hosting|database|server|cloud|backend|domain)\b/i,
+  security: /\b(secure|security|privacy|data protection|compl(?:y|iance|iant)|gdpr|hipaa|protected)\b/i,
+  infrastructure: /\b(hosting|database|server|cloud|backend|domain|infrastructure)\b/i,
   responsibility: /\b(will|must|shall|coordinat\w*|handle|manage|deploy|approve|provide)\b/i,
 };
 
 // Words that show a sentence is about a category.
 export const CUES = {
   deliverables: /\b(platform|portal|system|dashboard|web ?site|site|app|application|landing page|pages?|logo|home ?page|colou?r scheme|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|colou?rs?|brand|style of|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
-  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog(?! posts?)|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|contact (?:us|form)|registration|register|(?:customers?|users?|visitors?) to [a-z]+|book a [a-z]+|product listings?|(?:users?|customers?|visitors?|members?|people) (?:can|should|must|will)|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|appointments?|seo|enquir(?:y|ies)|links? to|dashboard|admin panel|filters?|gallery|blog(?! posts?)|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|contact (?:us|form)|registration|register|(?:customers?|users?|visitors?) to [a-z]+|book a [a-z]+|product listings?|(?:users?|customers?|visitors?|members?|people|owners|partners|administrators) (?:can|should|must|will)|reviews?|online order(?:s|ing)?|order(?:s|ing)? (?:[a-z]+ ){0,2}online)\b/i,
   content: /\b(\d+ products|content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply|upload|email|give))\b/i,
-  timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi|end of (?:(?:this|next|the) )?(?:week|month|year)|next (?:week|month))\b/i,
+  timeline: /\b(deadline|timeline|milestones?|launch(?= (?:in|within|by|before|on|date|\d))|(?<!on )deliver(?:y|ed)? (?:by|within|date|before|in \d+)|deliver(?:y|ed)?(?= \d)|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi|end of (?:(?:this|next|the) )?(?:week|month|year)|next (?:week|month))\b/i,
   budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
   revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
   ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
-  done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on|is deployed|[\d,]+ words)\b/i,
+  done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on|demonstrated|is deployed|[\d,]+ words)\b/i,
 };
 
 // Style words are specific enough when colours are named, and "use our existing X" is a clear instruction.

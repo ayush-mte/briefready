@@ -47,7 +47,7 @@ export function internalDocument(items, conflicts = [], extras = {}) {
       ? `Suggestion that is NOT in the client's message: ${plain(quote)} (${why})`
       : `${plain(quote)} (${why})`;
   });
-  const missing = buildChecklist(items).filter((row) => row.state === 'Missing').map((row) => NAMES[row.key]);
+  const missing = buildChecklist(items).filter((row) => row.state === 'Missing' && row.key !== 'outOfScope').map((row) => NAMES[row.key]);
   const duties = items.filter((i) => i.who && i.status !== 'superseded')
     .map((i) => `${i.who}${i.due ? `, ${i.due}` : ''}: ${plain(i.quote)}`);
   const live = items.filter((i) => i.start >= 0 && !i.locked && i.status !== 'superseded');
@@ -58,13 +58,22 @@ export function internalDocument(items, conflicts = [], extras = {}) {
   }
   const risks = [...codeRisks(extras.original ?? live.map((i) => i.quote).join(' ')), ...(extras.advice?.risks || [])];
   const why = (extras.advice?.questions || []).map((q) => `${q.text} Why: ${q.why}`);
-  const ready = !conflicts.length && !unclear.length && !undecided.length;
+  const has = (key) => live.some((i) => i.category === key);
+  const roles = unique(live.map((i) => i.quote.match(/^([A-Z][a-z]+(?: [a-z]+)?) (?:should|can|must) (?:also )?(?:be able to|have|receive)\b/)?.[1])
+    .filter((r) => r && !/^(We|They|It|You|The)\b/.test(r)));
+  const gaps = [!has('budget') && 'a budget', !has('timeline') && 'a date'].filter(Boolean);
+  const readiness = conflicts.length ? ['Blocked: settle the conflicting statements first.'] : [
+    `Quoting: ${gaps.length ? `ask for ${gaps.join(' and ')} first` : 'a provisional estimate is possible, with assumptions written down'}.`,
+    `Final scope: ${undecided.length ? `settle ${undecided.length} undecided point(s) first` : 'have the client approve the list'}.`,
+    'Development: start after the client approves the scope and price.'];
   return [
     'YOUR PROJECT NOTES (do not send to the client)',
     ...(extras.rulesOnly ? ['RULES ONLY MODE. The model was not used.'] : []),
-    ready ? 'No unclear points found. Check the missing list before you start.' : 'Not ready to start. Sort out the points below first.',
+    ...section('READINESS', readiness),
+    ...section('USER ROLES', roles),
     ...section('FIX THESE FIRST', conflicts.map((c) => `Two answers about ${c.label}: ${plain(c.a.quote)}${c.a.start === c.b.start ? '' : ` / ${plain(c.b.quote)}`}`)),
     ...section('CLEAR', confirmedByArea(items)),
+    ...section('NOT INCLUDED', live.some((i) => i.category === 'outOfScope') ? [] : ['No explicit exclusions were provided.']),
     ...section('STATED WITH A QUALIFIER', live.filter((i) => i.certainty && !['historical', 'possible_future', 'undecided'].includes(i.certainty))
       .map((i) => `${plain(i.quote)} (${i.certainty})`)),
     ...section('BACKGROUND, NOT A REQUIREMENT', live.filter((i) => ['historical', 'possible_future'].includes(i.certainty)).map((i) => plain(i.quote))),

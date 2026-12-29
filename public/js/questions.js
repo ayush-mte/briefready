@@ -1,7 +1,17 @@
 import { HINGLISH, VAGUE, vagueQuestion, settled } from './words.js';
 import { detailQuestions } from './gaps.js';
 import { isConfirmed, isSupplyDate } from './brief.js';
-import { UNDECIDED, HEALTH } from './advice.js';
+import { UNDECIDED, DATA, JURISDICTION } from './advice.js';
+
+// Without the model, ask only where the client's own words leave a decision open.
+const DECISIONS = [
+  [(i) => i.category === 'budget' && /\bincrease\b/i.test(i.quote), 'Critical', 'What is the highest total amount you can approve?'],
+  [(i) => i.category === 'budget' && /\b(around|about|approximately|roughly)\b/i.test(i.quote), 'Critical',
+    'Is this your maximum, and should it cover running costs such as hosting and service fees?'],
+  [(i) => UNDECIDED.test(i.quote), 'Critical', 'Should we recommend an answer for you to approve, or will you decide this?'],
+  [(i) => /\bopen to (?:alternatives|other)/i.test(i.quote), 'Important', 'Should we keep your preference, or compare alternatives before you choose?'],
+  [(i) => /\bif (?:it is |at all )?possible\b/i.test(i.quote), 'Important', 'Is this essential for the first release, or can it come later?'],
+];
 
 // Approximately or preferably is already an answer, so it is not asked back.
 const answered = (item) => item.reasons?.length
@@ -36,6 +46,13 @@ export function buildQuestions(items, conflicts = []) {
         ? `You wrote: ${c.a.quote}\nThis gives two answers about ${c.label}. Which one is right?`
         : `You told me two different things:\n${c.a.quote}\n${c.b.quote}\nWhich one is right?` };
   });
+  const detailed = new Set(items.filter(isConfirmed).map((i) => i.quote)).size >= 8;
+  for (const [matches, priority, question] of DECISIONS) {
+    for (const item of items.filter((i) => i.start !== -1 && !i.locked && matches(i) && !asked.has(i.quote))) {
+      asked.add(item.quote);
+      questions.push({ priority, choices: [], text: `You wrote: ${item.quote}\n${question}` });
+    }
+  }
   // A payment feature with no provider named leaves a real decision open.
   const quotes = items.filter((item) => isConfirmed(item) && item.category !== 'outOfScope').map((item) => item.quote).join(' ');
   if (/\bpayment (?:gateway|integration|option)|\bonline payments?\b/i.test(quotes)
@@ -49,7 +66,9 @@ export function buildQuestions(items, conflicts = []) {
     const list = items.filter((item) => item.category === category && !isSupplyDate(item));
     const unclear = list.filter((item) => item.status === 'unclear' && !answered(item) && !UNDECIDED.test(item.quote));
     const quotes = unclear.map((item) => item.quote).filter((quote) => !asked.has(quote) && !inConflict(quote));
-    if (quotes.length) {
+    if (quotes.length && detailed && category !== 'timeline') {
+      // A detailed brief is not asked about every descriptive word.
+    } else if (quotes.length) {
       quotes.forEach((quote) => asked.add(quote));
       const vague = quotes.flatMap((q) => [...settled(q).matchAll(new RegExp(VAGUE.source, 'gi'))]).map((m) => vagueQuestion(m[0]));
       const hints = [...new Set([...HINGLISH.filter(([pattern]) => quotes.some((q) => pattern.test(q))).map(([, q]) => q),
@@ -65,9 +84,9 @@ export function buildQuestions(items, conflicts = []) {
   }
   questions.push(...detailQuestions(items, conflicts));
   const said = [...new Set(items.filter((i) => i.start !== -1 && !i.locked).map((i) => i.quote))];
-  const open = said.find((q) => UNDECIDED.test(q));
-  if (open) questions.push({ priority: 'Critical', choices: [], text: `You wrote: ${open}\nWould you like me to suggest options for these?` });
-  if (said.some((q) => HEALTH.test(q))) questions.push({ priority: 'Critical', choices: [],
-    text: 'Which country are your users in, and which data protection rules must this follow?' });
+  const law = said.join(' ');
+  if (DATA.test(law)) questions.push({ priority: 'Critical', choices: [], text: JURISDICTION.test(law)
+    ? 'Which customer and payment details will be stored, and who is responsible for meeting the data protection rules?'
+    : 'Which country are your users in, and which data protection rules must this follow?' });
   return questions.sort((a, b) => RANK[a.priority] - RANK[b.priority]);
 }

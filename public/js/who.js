@@ -10,6 +10,8 @@ export function responsibility(sentence) {
   if (SUPPLY.test(sentence)) return { who: 'Client', supplies: true, due };
   const name = sentence.match(NAMED)?.[1];
   if (name && !NOT_NAMES.test(name)) return { who: name, supplies: false, due };
+  const coordinator = sentence.match(/\b([A-Z][a-z]+), will coordinat/)?.[1];
+  if (coordinator) return { who: coordinator, supplies: false, due };
   if (BUILDER.test(sentence)) return { who: 'You', supplies: false, due };
   return null;
 }
