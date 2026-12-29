@@ -22,13 +22,19 @@ const SCHEMA = {
           category: { type: 'string', enum: KEYS },
           quote: { type: 'string' },
           value: { type: 'string' },
+          certainty: { type: 'string', enum: ['stated', 'approximate', 'preferred', 'undecided'] },
         },
-        required: ['category', 'quote', 'value'],
+        required: ['category', 'quote', 'value', 'certainty'],
         additionalProperties: false,
       },
     },
+    questions: { type: 'array', items: { type: 'object', additionalProperties: false,
+      properties: { text: { type: 'string' }, why: { type: 'string' }, priority: { type: 'string', enum: ['Critical', 'Important', 'Optional'] } },
+      required: ['text', 'why', 'priority'] } },
+    risks: { type: 'array', items: { type: 'string' } },
+    ideas: { type: 'array', items: { type: 'string' } },
   },
-  required: ['items'],
+  required: ['items', 'questions', 'risks', 'ideas'],
   additionalProperties: false,
 };
 
@@ -37,7 +43,13 @@ const Proposals = z.object({
     category: z.enum(KEYS),
     quote: z.string().min(1).max(600),
     value: z.string().max(300),
+    certainty: z.enum(['stated', 'approximate', 'preferred', 'undecided']).optional(),
   }).strict()).max(MAX_ITEMS),
+  // Lengths are trimmed in public/js/advice.js, so one long line cannot sink the whole reply.
+  questions: z.array(z.object({ text: z.string(), why: z.string(),
+    priority: z.enum(['Critical', 'Important', 'Optional']) }).strict()).default([]),
+  risks: z.array(z.string()).default([]),
+  ideas: z.array(z.string()).default([]),
 }).strict();
 
 const SYSTEM = `You extract project requirements from one client message to a freelancer.
@@ -47,7 +59,15 @@ Return items. For each:
 - quote: an exact, character-for-character span of the message.
 - value: the requirement itself, copied exactly from inside the quote.
 Do not add names, numbers, brands or details that are not written. Do not fix spelling or translate.
-Skip greetings and sign-offs. Return at most ${MAX_ITEMS} items.`;
+- certainty: stated, approximate, preferred or undecided, as the client worded it.
+Skip greetings and sign-offs. Return at most ${MAX_ITEMS} items. Cover every stated fact.
+Also return, in plain simple English with no markdown:
+- questions: at most 7 short questions for the client, only about things the message does not answer and
+  that change cost, time, scope or legal duty. Approximate or preferred is already an answer. Ask about
+  undecided choices. why says why it matters.
+- risks: private notes for the freelancer (legal and data protection, budget against scope, timeline, unclear duties).
+- ideas: at most 3 optional extras not already asked for.
+Do not state prices, numbers or laws as facts unless the message has them.`;
 
 // Best effort only: each serverless instance keeps its own memory.
 const WINDOW = 60_000;
@@ -96,7 +116,7 @@ export async function propose(message, key, fetcher = fetch) {
   const data = await response.json();
   if (data.stop_reason !== 'end_turn') throw new Error(`model stopped: ${data.stop_reason}`);
   const text = data.content?.find((block) => block.type === 'text')?.text;
-  return { items: Proposals.parse(JSON.parse(text)).items, model: request.model };
+  return { ...Proposals.parse(JSON.parse(text)), model: request.model };
 }
 
 // A short reason that is safe to show. It never includes the message or the key.
