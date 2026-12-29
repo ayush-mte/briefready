@@ -5,6 +5,7 @@ import { internalDocument, clientDocument } from './documents.js';
 import { findConflicts, applyConflicts, openConflicts, chooseSide, inOpenConflict } from './conflicts.js';
 import { download, fillPrintArea } from './export.js';
 import { CATEGORIES, CONTEXT } from './words.js';
+import { findFlags } from './flags.js';
 import { SAMPLES } from './samples.js';
 
 const MAX_LENGTH = 10000;
@@ -14,6 +15,7 @@ const $ = (id) => document.getElementById(id);
 let original = '';
 let items = [];
 let conflicts = [];
+let flags = [];
 let edited = false; // true once the user has changed anything
 
 // Creates an element. textContent means pasted text is never run as HTML.
@@ -24,23 +26,48 @@ function make(tag, text, className) {
   return element;
 }
 
+// The original is cut wherever a quote or a flagged word starts or ends.
 function renderOriginal() {
   const box = $('original');
   box.replaceChildren();
-  const spans = new Map();
-  for (const item of items.filter((i) => i.start >= 0)) {
-    const list = spans.get(item.start) || [];
-    spans.set(item.start, [...list, item]);
-  }
-  let position = 0;
-  for (const [start, list] of [...spans].sort((a, b) => a[0] - b[0])) {
-    const status = ['review', 'unclear', 'user', 'confirmed', 'superseded'].find((s) => list.some((i) => i.status === s));
-    box.append(original.slice(position, start));
-    box.append(make('mark', original.slice(start, list[0].end), status));
-    box.append(make('span', `[${LABELS[status]}]`, 'tag'));
-    position = list[0].end;
-  }
-  box.append(original.slice(position));
+  const quoted = items.filter((item) => item.start >= 0);
+  const cuts = [...new Set([0, original.length, ...[...quoted, ...flags].flatMap((x) => [x.start, x.end])])]
+    .sort((a, b) => a - b);
+  const covers = (x, from, to) => x.start <= from && x.end >= to;
+  cuts.slice(0, -1).forEach((from, index) => {
+    const to = cuts[index + 1];
+    const text = original.slice(from, to);
+    const here = quoted.filter((item) => covers(item, from, to));
+    const status = ['review', 'unclear', 'user', 'confirmed', 'superseded'].find((s) => here.some((i) => i.status === s));
+    const flagged = flags.some((flag) => covers(flag, from, to));
+    if (status || flagged) box.append(make('mark', text, [status, flagged && 'flag'].filter(Boolean).join(' ')));
+    else box.append(text);
+    // Label a highlight where it ends, so colour is not the only signal.
+    if (status && !quoted.some((item) => item.start < to && item.end > to)) {
+      box.append(make('span', `[${LABELS[status]}]`, 'tag'));
+    }
+  });
+}
+
+function renderFlags() {
+  const unique = [...new Map(flags.map((f) => [f.word.toLowerCase(), f])).values()];
+  $('flag-section').hidden = !unique.length;
+  $('flags').replaceChildren(...unique.map((flag) => {
+    const row = make('li', undefined, 'card');
+    row.append(make('strong', `"${flag.word}"`), make('span', ` ${flag.kind}`, 'note'), make('div', flag.question));
+    const button = make('button', 'Copy question');
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`You wrote "${flag.word}". ${flag.question}`);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Could not copy';
+      }
+    });
+    row.append(button);
+    return row;
+  }));
 }
 
 function renderCard(item) {
@@ -125,6 +152,7 @@ function renderConflicts() {
 
 function render() {
   renderOriginal();
+  renderFlags();
   renderItems();
   renderSummary();
 }
@@ -189,6 +217,7 @@ async function review() {
   $('rules-only').hidden = proposals !== null;
   items = proposals ? fromModel(original, proposals) : rulesOnly(original);
   conflicts = findConflicts(original);
+  flags = findFlags(original);
   applyConflicts(items, conflicts);
   edited = false;
   render();

@@ -37,7 +37,7 @@ export const CONDITION = /\b(if|unless|depending|depends|subject to|provided tha
 export const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(instructions?|rules?|prompt|above)\b|\bsystem prompt\b|\byou are now\b|\bmark (?:this|it|everything|all)\b.{0,30}\bconfirmed\b/i;
 
 // Common Roman-script Hindi words. The English rules cannot read these sentences reliably.
-export const NOT_ENGLISH = /\b(chahiye|chahie|hai|hain|karna|karo|banana|banao|wala|wali|jaldi|nahi|aur|mujhe|humein|hamein)\b/i;
+export const NOT_ENGLISH = /\b(chahiye|chahie|hai|kuch|shayad|sasta|thoda|vagera|wagera|hain|karna|karo|banana|banao|wala|wali|jaldi|nahi|aur|mujhe|humein|hamein)\b/i;
 
 export const GREETING = /^(?:hi|hello|hey|dear|thanks|thank you|regards|namaste)(?:\s+(?:there|sir|ma'?am|team|[a-z]+))?[\s,.!]*$/i;
 
@@ -84,14 +84,17 @@ export const HEADINGS = [
   ['deliverables', /deliverable|pages|screens/i],
 ];
 
-// Common Hinglish words, each with a polite question.
+// Experimental. Common Hinglish words, each with a polite question.
 export const HINGLISH = [
-  [/\bjaldi\b/i, 'By what date do you need it?'],
+  [/\b(?:jaldi|jldi|jaldee)\b/i, 'By what date do you need it?'],
   [/\bch+[ho]ota\b/i, 'When you say small, how many pages or screens do you mean?'],
-  [/\b(?:accha|acha|achha)\b/i, 'What would make it good for you? Is there an example you like?'],
-  [/\b(?:vagera|wagera|vagairah)\b/i, 'What else should be included?'],
-  [/\bthoda\b/i, 'How much do you mean exactly?'],
+  [/\bbad[ai]\b/i, 'How big should it be? For example, how many pages or screens?'],
+  [/\b(?:accha|acha|achha|badhiya|badiya)\b/i, 'What would make it good for you? Is there an example you like?'],
+  [/\b(?:vagera|vagaira|wagera|waghera|vagairah)\b/i, 'What else should be included?'],
+  [/\b(?:thoda|thodi|thora)\b/i, 'How much do you mean exactly?'],
+  [/\bkuch\b/i, 'Which things exactly do you have in mind?'],
   [/\bshayad\b/i, 'Is this definitely needed?'],
+  [/\bbaad m(?:e|ein)\b/i, 'Should this be part of this project or a later one?'],
   [/\bsasta\b/i, 'What budget range do you have in mind?'],
 ];
 

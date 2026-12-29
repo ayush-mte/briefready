@@ -21,7 +21,9 @@ mark { padding: .05rem .1rem; color: inherit; }
 .tag { font-size: .7rem; font-weight: 700; margin: 0 .25rem; }
 .held { color: #7c2d12; font-weight: 600; font-size: .875rem; }
 .superseded { text-decoration: line-through; background: #eceef1; }
-#conflicts { list-style: none; padding: 0; }
+#conflicts, #flags { list-style: none; padding: 0; }
+mark:not([class~="confirmed"], [class~="user"], [class~="unclear"], [class~="review"]) { background: transparent; }
+.flag { text-decoration: underline wavy #a86a00; text-underline-offset: 3px; }
 .conflict-question { font-weight: 600; margin: 0 0 .5rem; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
 .card { border: 1px solid #d5dae1; border-radius: 6px; padding: .75rem; margin-bottom: .5rem; }
