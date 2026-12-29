@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BriefReady</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main>
+  <h1>BriefReady</h1>
+  <p>Paste a client's project request. See what was said, what is unclear and what is missing.</p>
+
+  <section aria-labelledby="input-title">
+    <h2 id="input-title">Client's request</h2>
+    <p class="samples">Try a made-up sample: <span id="samples"></span></p>
+    <label for="message">Paste the client's message (not your replies)</label>
+    <textarea id="message" rows="8"></textarea>
+    <button id="analyse" type="button" class="main">Review request</button>
+    <p id="error" role="alert"></p>
+    <p class="note">The text is processed in your browser. Nothing is sent or saved.</p>
+  </section>
+
+  <div id="results" hidden>
+    <p id="stale" role="status" hidden>The message has changed. These results are for the earlier version.</p>
+
+    <section aria-labelledby="original-title">
+      <h2 id="original-title">Original request</h2>
+      <div id="original"></div>
+    </section>
+
+    <p class="note">"Confirmed" means these exact words are in the message and passed simple rules.
+      It does not prove the meaning or that anything was agreed. Check each item.</p>
+
+    <section aria-labelledby="items-title">
+      <h2 id="items-title">Review</h2>
+      <p id="status" role="status"></p>
+      <div id="items"></div>
+    </section>
+
+    <section aria-labelledby="brief-title">
+      <h2 id="brief-title">Editable brief</h2>
+      <label for="brief">Edit freely before copying</label>
+      <textarea id="brief" rows="22"></textarea>
+      <button id="copy-brief" type="button">Copy brief</button>
+      <span id="copied" role="status"></span>
+    </section>
+  </div>
+</main>
+</body>
+</html>
