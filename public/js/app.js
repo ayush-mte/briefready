@@ -11,6 +11,8 @@ import { SAMPLES } from './samples.js';
 import { $, make, button, copy } from './dom.js';
 import { renderQuestions, renderBrief, renderAnalysis, groupByQuote, resetViews } from './views.js';
 import { buildTree, startTree, jump } from './tree.js';
+import { buildAnalysis, readiness as assess, clientQuestions, clientMessage, internalBrief } from './engine.js';
+import { renderEngine } from './engine-view.js';
 
 const MAX_LENGTH = 10000;
 
@@ -18,6 +20,7 @@ let original = '';
 let items = [];
 let conflicts = [];
 let flags = [];
+let smart = null; // schema 2 analysis from the model
 let advice = null; // model questions, risks and ideas; null for an automatic draft
 let edited = false; // true once the user has changed anything
 let shown = false; // true once there are results on screen
@@ -46,11 +49,17 @@ function originalView() {
 
 const missing = () => topicQuestions(items, openConflicts(conflicts));
 const risks = () => [...codeRisks(original), ...(advice?.risks || [])];
-const questions = () => questionList(items, openConflicts(conflicts), advice);
+const questions = () => smart ? clientQuestions(smart) : questionList(items, openConflicts(conflicts), advice);
 // rulesOnly is false so the documents carry no technical notes; the page says "Automatic draft".
 const extras = () => ({ original, advice, rulesOnly: false });
-const briefText = () => internalDocument(items, openConflicts(conflicts), extras());
-const messageText = () => clientDocument(items, openConflicts(conflicts), extras());
+const briefText = () => smart ? internalBrief(smart) : internalDocument(items, openConflicts(conflicts), extras());
+const messageText = () => smart ? clientMessage(smart) : clientDocument(items, openConflicts(conflicts), extras());
+
+const smartChange = (action) => change(() => { action(); smart.readiness = assess(smart); });
+const smartActions = {
+  confirm: (f) => smartChange(() => { f.kind = 'confirmed'; f.note = 'confirmed by you'; }),
+  remove: (f) => smartChange(() => { smart.findings = smart.findings.filter((x) => x !== f); }),
+};
 
 const actions = {
   setCategory: (item, category) => change(() => { item.category = category; }),
@@ -70,6 +79,7 @@ function updateTree() {
 }
 
 function render() {
+  if (smart) { analysisNodes = renderEngine(smart, original, smartActions); return; }
   analysisNodes = renderAnalysis({ items, conflicts, flags, missing: missing(), risks: risks(),
     readiness: readiness(items), original: originalView() }, actions);
 }
@@ -105,10 +115,11 @@ function change(action) {
 
 function show(text, reply) {
   original = text;
-  advice = reply && acceptAdvice(text, reply);
-  items = reply ? fromModel(original, reply.items) : rulesOnly(original);
-  conflicts = findConflicts(original);
-  flags = findFlags(original);
+  smart = reply?.schema === 2 ? buildAnalysis(original, reply) : null;
+  advice = reply && !smart ? acceptAdvice(text, reply) : null;
+  items = smart ? [] : reply ? fromModel(original, reply.items) : rulesOnly(original);
+  conflicts = smart ? [] : findConflicts(original);
+  flags = smart ? [] : findFlags(original);
   applyConflicts(items, conflicts);
   edited = false;
   resetViews();
@@ -177,6 +188,7 @@ async function analyse() {
 }
 
 function analysisText() {
+  if (smart) return '';
   const groups = groupByQuote(items, conflicts);
   const block = (title, lines) => (lines.length ? ['', title, ...lines] : []);
   const rows = (bucket) => groups.filter((g) => g.bucket === bucket).map((g) => `${g.status}: ${g.quote}`);

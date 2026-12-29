@@ -1,0 +1,13 @@
+We are planning an online healthcare appointment and clinic management platform, initially targeting Jaipur, possibly expanding to other cities later. It should connect patients with independent clinics and doctors.
+There will be four types of users: patients, doctors, clinic administrators/receptionists, and our platform super admin.
+Patients register by mobile or email, search doctors, book, cancel or reschedule appointments, and get reminders. Patients should also be able to upload previous prescriptions and medical reports, but we have not decided whether doctors see all documents or only those shared for an appointment.
+Doctors manage availability and write digital prescriptions. Some doctors work at multiple clinics.
+Clinic administrators manage doctors and phone bookings. They must not access private patient medical records unless explicitly authorised.
+We want Razorpay. Some clinics may prefer payment at the clinic. We haven't decided whether the platform collects the full payment or clinics collect it themselves. We initially discussed 10% commission, but this is not final. Premium clinics may negotiate different rates.
+We need SMS and WhatsApp notifications. Email is optional. We already have a WhatsApp Business account but have not checked whether integration is possible.
+The first version is a responsive website. Android and iOS apps may come later, but one stakeholder believes a mobile app is necessary for launch. One stakeholder wants video consultations in the first version, another believes they can wait.
+We expect about 100 clinics, 500 doctors and 10,000 patients. Peak simultaneous users are unknown.
+The platform must protect sensitive patient data. We expect you to recommend security measures and explain legal responsibilities.
+Our budget is approximately ₹3 lakh. The operations manager believes ₹4 lakh may be possible, but it is not approved. We would ideally launch within 75 days. With mobile apps and video, it may extend to 100 days; this is not approved.
+We have a domain and basic logo, but no UI design. We provide clinic contacts. The development team handles design, development, payments, deployment, documentation and training. The founder approves the product.
+We expect weekly demos and three months of free maintenance. Revision rounds and critical response times are not defined. We want a pilot with about 10 clinics before launch.

@@ -154,3 +154,12 @@ Run the unseen test set and user trials, add client answers back into a review, 
 **Ayush Yadav (solo):** problem research and Round 1 plan, scope and priority decisions including the Round 2 specification and bug list, repository and deployment.
 
 **Claude (Anthropic),** an AI assistant, also added the model questions, risks and ideas, the rules-mode fixes and their tests. It wrote the application code, tests, development test messages and draft documentation at the participant's direction, and ran the checks above. AI tools were also used for Round 1 research and drafting. No code was taken from other BriefReady projects.
+
+## Analysis engine (schema 2)
+
+This section replaces earlier descriptions of rules deciding what the model may confirm.
+
+- Gemini classifies each statement, finds conflicts, applies a sufficiency gate, recommends and asks.
+- `public/js/engine.js` checks quotes against the message, drops invented amounts and duplicate questions, lists unclassified sentences and computes readiness from what each open decision blocks. It does not reclassify meaning.
+- The word-rule path is used only when the model is unavailable, and the page says the result is incomplete.
+- `npm test` uses mocked replies. Live quality: `GEMINI_API_KEY=... GEMINI_PROJECT_ID=... node eval/benchmarks/run.js`.

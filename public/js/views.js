@@ -11,7 +11,7 @@ const sentenceCase = (text) => text.charAt(0) + text.slice(1).toLowerCase();
 
 // Remembers which groups are open, so a rebuild does not fold them again.
 const openState = new Map();
-function fold(id, className, title, count, openByDefault) {
+export function fold(id, className, title, count, openByDefault) {
   const box = make('details', undefined, className);
   box.id = id;
   box.open = openState.get(id) ?? openByDefault;
