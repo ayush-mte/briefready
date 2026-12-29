@@ -1,0 +1,56 @@
+import { CATEGORIES, CONTEXT } from './words.js';
+import { isConfirmed, readiness } from './brief.js';
+import { buildQuestions, MAX_QUESTIONS } from './questions.js';
+
+const quoted = (item) => `- "${item.quote}"${item.status === 'user' ? ' (marked confirmed by me)' : ''}`;
+const unique = (lines) => [...new Set(lines)];
+const orNone = (lines, none = '- To be confirmed') => (lines.length ? unique(lines) : [none]);
+
+// Document for the person doing the work.
+export function internalDocument(items, conflicts = []) {
+  const confirmed = (key) => items.filter((i) => i.category === key && isConfirmed(i)).map(quoted);
+  const byStatus = (status) => items.filter((i) => i.status === status)
+    .map((i) => `- "${i.quote}" (${i.reasons.join('; ') || 'moved by me'})`);
+  const lines = [
+    '# Internal project brief (draft)',
+    'Lines in quotes are the client\'s words. "Confirmed" does not mean agreed or verified.',
+    '', `Readiness: ${readiness(items)}.`,
+    '', '## Project overview', 'Project name: To be confirmed', '', `### ${CONTEXT[1]}`, ...orNone(confirmed(CONTEXT[0])),
+    '', '## Confirmed requirements',
+  ];
+  for (const [key, name] of CATEGORIES) lines.push('', `### ${name}`, ...orNone(confirmed(key)));
+  lines.push('', '## Unclear (not agreed)', ...orNone(byStatus('unclear'), '- None found by the rules'));
+  lines.push('', '## Possible conflicts', ...orNone(
+    conflicts.map((c) => `- ${c.label}: "${c.quoteA}" / "${c.quoteB}"`), '- None found by the rules'));
+  lines.push('', '## Needs review', ...orNone(byStatus('review'), '- None'));
+  lines.push('', '## Deliverables checklist');
+  const work = items.filter((i) => ['deliverables', 'features'].includes(i.category) && isConfirmed(i));
+  lines.push(...orNone(work.map((i) => `[ ] "${i.quote}"`), '[ ] To be confirmed'));
+  if (!items.some((i) => i.category === 'done' && isConfirmed(i))) {
+    lines.push('', '## Suggested acceptance criteria (NOT agreed, needs client approval)',
+      '- Every agreed page or feature works on a phone and a computer.',
+      '- The client has reviewed the work and approved it in writing.');
+  }
+  return lines.join('\n');
+}
+
+// Friendly document to send to the client.
+export function clientDocument(items, conflicts = []) {
+  const understood = unique(items.filter(isConfirmed).map((i) => `- "${i.quote}"`));
+  const questions = buildQuestions(items, conflicts).slice(0, MAX_QUESTIONS);
+  const lines = ['# A few questions about your project', '',
+    'Thank you for your message. Before starting, I want to make sure I understand it correctly.',
+    '', '## What I understood', ...orNone(understood, '- Nothing is clear enough to list yet.')];
+  if (!questions.length) lines.push('', 'I have no questions from this check. Please confirm the points above.');
+  let priority = '';
+  questions.forEach((q, index) => {
+    if (q.priority !== priority) {
+      priority = q.priority;
+      lines.push('', `## ${priority}`);
+    }
+    lines.push('', `${index + 1}. ${q.text}`);
+    for (const choice of q.choices) lines.push(`   [ ] ${choice}`);
+    lines.push('   Your answer: ______');
+  });
+  return lines.join('\n');
+}

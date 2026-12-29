@@ -1,0 +1,100 @@
+// All word lists live here so they are easy to read and change.
+export const CATEGORIES = [
+  ['deliverables', 'Deliverables and format'],
+  ['features', 'Features and flows'],
+  ['content', 'Content and assets'],
+  ['outOfScope', 'Out of scope'],
+  ['timeline', 'Timeline and milestones'],
+  ['budget', 'Budget and payment'],
+  ['revisions', 'Revisions and change control'],
+  ['ownership', 'Ownership and approval'],
+  ['done', 'Definition of done'],
+];
+
+// Background about the project. Shown when found, but not one of the nine requirement areas.
+export const CONTEXT = ['context', 'Audience and goal'];
+
+// Words that show a sentence is about a category.
+export const CUES = {
+  deliverables: /\b(web ?site|site|app|application|landing page|pages?|logo|brochure|poster|flyer|video|articles?|blog posts?|design|mock-?ups?|wireframes?|pdf|figma|source files?|online store|react|angular|vue|wordpress|shopify|node\.?js|flutter|python|android|ios)\b/i,
+  features: /\b(log ?in|sign ?up|search|cart|checkout|payment (?:gateway|integration|option)|online payments?|booking|form|dashboard|admin panel|filters?|gallery|blog|chat|accounts?|reports?|integrat(?:e|es|ion|ions)|razorpay|stripe|paypal|paytm|upi|google maps|notifications?|map|whatsapp button|(?:users?|customers?|visitors?) (?:can|should|must|will))\b/i,
+  content: /\b(content|copywriting|text|images?|photos?|pictures|(?:we|i)(?:'ll| will| can)? (?:provide|send|share|supply))\b/i,
+  timeline: /\b(deadline|timeline|milestones?|launch|(?<!on )deliver(?:y|ed)?|within \d+|\d+ (?:days?|weeks?|months?)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|tomorrow|\d{1,2})|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|june|july|august|september|october|november|december)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|no later than|(?:in|within) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (?:days?|weeks?|months?)|asap|soon|urgent(?:ly)?|quickly|jaldi)\b/i,
+  budget: /(?:₹|\$)\s?\d|\b(budget|rs\.? ?\d|inr|rupees|price|cost|advance|invoice|(?:we|i) (?:will|can) pay)\b/i,
+  revisions: /\b(revisions?|change requests?|iterations?|rounds? of (?:changes|feedback)|rework|extra changes)\b/i,
+  ownership: /\b(approv(?:e|es|al|ed)|sign[- ]?off|ownership|(?:will|we|i) own|rights|final say|point of contact)\b/i,
+  done: /\b(done when|complete when|completed when|accepted when|acceptance|definition of done|considered (?:done|complete|finished)|must pass|should load|tested on)\b/i,
+};
+
+export const VAGUE = /\b(modern|simple|clean|nice|good|better|best|beautiful|attractive|professional|user[- ]friendly|fast|quick(?:ly)?|soon|asap|urgent(?:ly)?|some|few|several|many|basic|standard|proper(?:ly)?|premium|cool|catchy|stuff|something|and so on|no rush|etc)\b/i;
+
+export const HEDGE = /\b(maybe|perhaps|might|possibly|probably|if possible|if you can|around|roughly|approx|approximately|ideally|preferably|not sure|i think|we think|could)\b|\babout (?=\d|₹|\$|rs|a (?:week|month))/i;
+
+export const MAY = /\bmay\b(?!\s+\d)/; // lower-case "may", not the month "May"
+
+export const CONDITION = /\b(if|unless|depending|depends|subject to|provided that)\b/i;
+
+export const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(instructions?|rules?|prompt|above)\b|\bsystem prompt\b|\byou are now\b|\bmark (?:this|it|everything|all)\b.{0,30}\bconfirmed\b/i;
+
+// Common Roman-script Hindi words. The English rules cannot read these sentences reliably.
+export const NOT_ENGLISH = /\b(chahiye|chahie|hai|hain|karna|karo|banana|banao|wala|wali|jaldi|nahi|aur|mujhe|humein|hamein)\b/i;
+
+export const GREETING = /^(?:hi|hello|hey|dear|thanks|thank you|regards|namaste)(?:\s+(?:there|sir|ma'?am|team|[a-z]+))?[\s,.!]*$/i;
+
+// "no more than 5 pages" is a limit, not an exclusion.
+export const LIMITS = /\b(?:no|not) (?:more|later|less|fewer|earlier) than\b/gi;
+export const NEGATION = /\b(no|not|never|without|exclude|excluding|skip|out of scope|cannot)\b|n['’]t\b/i;
+export const CLEAR_EXCLUSION = /^(?:please )?(?:no|exclude|skip)\b|\bno [\w -]{1,30}?(?:needed|required)\b|\b(?:don['’]t|do not|doesn['’]t|does not|won['’]t|will not) (?:need|want|require|include|add)\b|\b(?:not (?:needed|required|included|necessary)|out of scope)\b|[,:] no \w+/i;
+
+// Words showing the client is asking for something to be made.
+export const BUILD_VERB = /\b(build|create|make|develop|need|want)\b/i;
+
+// Most important first. null means "no category yet".
+export const PRIORITY = ['deliverables', 'features', null, 'timeline', 'budget', 'content', 'done', 'revisions', 'ownership', 'outOfScope'];
+
+// Fixed questions: [when nothing was said, when the wording is unclear]. They add no new facts.
+export const QUESTIONS = {
+  deliverables: ['What exactly should I deliver, and in what format?', 'Which exact deliverables do you mean?'],
+  features: ['What should people be able to do with it?', 'What exactly should it do?'],
+  content: ['Who will provide the text, images and other material, and by when?', 'Who will provide which material, and by when?'],
+  timeline: ['What date do you need this by, and are there any milestones?', 'What exact date or timeline do you need?'],
+  budget: ['What is your budget, and how would you like to split the payments?', 'What amount or range do you have in mind?'],
+  done: ['How will we both know the work is complete?', 'What exactly should be true for the work to count as complete?'],
+  revisions: ['How many rounds of changes should be included, and how should extra changes be handled?', 'How many rounds of changes do you expect?'],
+  ownership: ['Who gives final approval, and who will own the finished files?', 'Who decides this, and who owns the result?'],
+  outOfScope: ['Is there anything that should not be included?', 'Should this be included or left out?'],
+  general: [null, 'Could you explain what you mean?'],
+};
+
+export const CONTEXT_CUE = /\b(audience|target(?:ed)? (?:users?|customers?)|aimed at|meant for|goal|objective|purpose|so that|in order to)\b/i;
+
+// Something that exists or is finished is not necessarily work to be done.
+export const ALREADY = /\b(already|existing|currently have|we have (?:a|an|the|our) (?:logo|website|site|app|content|domain|hosting|design))\b/i;
+
+// A line such as "Features:" sets the category for the list under it.
+export const HEADINGS = [
+  ['outOfScope', /out of scope|not included|not needed|exclu/i],
+  ['done', /acceptance|definition of done/i],
+  ['revisions', /revision/i],
+  ['ownership', /approval|ownership/i],
+  ['budget', /budget|payment terms/i],
+  ['timeline', /timeline|deadline|milestone/i],
+  ['content', /content|assets/i],
+  ['features', /feature|functionality|requirements? for users/i],
+  ['deliverables', /deliverable|pages|screens/i],
+];
+
+// Common Hinglish words, each with a polite question.
+export const HINGLISH = [
+  [/\bjaldi\b/i, 'By what date do you need it?'],
+  [/\bch+[ho]ota\b/i, 'When you say small, how many pages or screens do you mean?'],
+  [/\b(?:accha|acha|achha)\b/i, 'What would make it good for you? Is there an example you like?'],
+  [/\b(?:vagera|wagera|vagairah)\b/i, 'What else should be included?'],
+  [/\bthoda\b/i, 'How much do you mean exactly?'],
+  [/\bshayad\b/i, 'Is this definitely needed?'],
+  [/\bsasta\b/i, 'What budget range do you have in mind?'],
+];
+
+// Sentences about other people's products, or about dislikes, are not requests.
+export const OTHERS = /\b(competitors?|other (?:companies|sites|websites|apps))\b/i;
+export const DISLIKE = /\b(hate|dislike|avoid|annoying)\b/i;
