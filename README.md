@@ -2,96 +2,141 @@
 
 BriefReady turns one client message into an editable draft brief. It separates what was said from what is unclear or missing, and drafts questions for the client.
 
-Live app: https://briefready-nine-pi.vercel.app/
+**Core rule: the LLM proposes; deterministic code decides what may be Confirmed.**
 
-Repository: [add your GitHub link]
+Live link: https://briefready-nine-pi.vercel.app/ (see "Deploy" for how to check which version it shows)
+
+Repository: https://github.com/ayush-mte/briefready
 
 Solo entry: Ayush Yadav. CodeOfDuty Hackathon, Round 2.
 
-## Completed features
+## Setup
 
-- Paste a request, or try four made-up samples. No login or key.
-- Original message with highlighted, labelled quotes.
-- Confirmed, Unclear, Missing and Needs review results across nine categories, plus audience and goal when stated.
-- Move, confirm or delete items; warning before edits are overwritten.
-- Readiness summary and checklist.
-- Internal brief and client question document (up to 7 questions in Critical, Important and Optional groups).
-- Copy, Markdown download and browser print-to-PDF for both documents.
-- Basic versions of the three named improvements: support check, contradiction alerts, Hinglish flags.
+Needs Node.js 20 or newer.
+
+```
+npm install
+ANTHROPIC_API_KEY=your-key npm start    # http://localhost:3000
+npm test                                # no key needed, the model is faked
+```
+
+Without a key the app runs in rules-only mode.
+
+| Environment variable | Use |
+|---|---|
+| `ANTHROPIC_API_KEY` | Required for the model. Server only; never sent to the browser. |
+| `ANTHROPIC_MODEL` | Model ID. Set it to `claude-haiku-5-5` (also the default). |
+
+## Deploy (Vercel)
+
+1. Project Settings, General: **Root Directory** must be empty (the repository root), Framework Preset "Other".
+2. Settings, Environment Variables: add `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL=claude-haiku-5-5`.
+3. Push to `main`, or redeploy. Environment variable changes need a new deployment.
+4. Set a monthly spend limit in the Anthropic Console. The app's rate limit is not a spend limit.
+
+The latest version has a "Words to clarify" section after a review and a privacy note that mentions Anthropic.
 
 ## Architecture
 
-A static website. All analysis runs in the browser with plain HTML, CSS and JavaScript. No server code, database or AI model is used by the app.
+```
+Browser                                   Vercel function api/analyse.js
+message ─────────── POST /api/analyse ──► limits ► Anthropic API (structured output) ► Zod
+        ◄────────── proposals {category, quote, value}
+check.js      four checks decide Confirmed / Unclear / Needs review
+conflicts.js  contradictions        flags.js  vague and Hinglish words
+who.js        who is responsible    documents.js, questions.js  brief and client questions
+```
 
-Message -> split.js -> rules.js (word lists in words.js) -> verify.js -> conflicts.js -> questions.js and documents.js -> screen (app.js) -> copy or export (export.js). brief.js works out the readiness summary.
+The four checks:
+
+| Check | Question | If it fails |
+|---|---|---|
+| 1 | Is the quote an exact span of the message? | Needs review: "not in the client's words" |
+| 2 | Is the value copied from inside the quote? | Needs review: "not in the client's words" |
+| 3 | Is the whole sentence free of vague words, hedges, conditions, questions, history and unexpected negation? | Unclear, for example "vague" or "negated" |
+| 4 | Does the quote have a cue for its category, outside flagged words? | Needs review |
+
+Instruction-like sentences are never confirmed. Code, not the model, works out Missing areas.
 
 ## Main technical decisions
 
-- Rules instead of a model: repeatable, no key or cost, and the text is not sent to an AI service.
-- Quotes are cut from the original by position and checked for an exact match.
-- Sentences with vague, uncertain, conditional or conflicting wording are kept out of Confirmed.
-- Questions come from fixed templates, with the client's words quoted.
-- Pasted text is inserted with textContent, and a Content Security Policy limits the page to its own files.
+- **The model only proposes.** It returns no status, and extra fields are rejected.
+- **Checks run in the browser** as plain functions, so they are unit tested without a model. The server only returns proposals.
+- **Structured outputs** (`output_config.format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
+- **No temperature, no tools.** Effort is `low`, `max_tokens` is 8,000.
+- **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
+- **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
+- **Failure.** An error is shown, then clearly labelled rules-only results in which nothing is automatically confirmed.
+- **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
+- **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
+- Pasted text is inserted with `textContent`, under a Content Security Policy.
 
-## APIs, models, data, libraries and services
+## Three improvements
 
-- APIs and AI models in the app: none.
-- Datasets: none. Word lists and sample messages were written for this project.
-- Libraries and templates in the app: none. Tests use the Node.js built-in test runner; browser checks used Playwright; this PDF was made with ReportLab.
-- Services: GitHub (code) and Vercel (hosting).
+1. **Support check:** the four checks, with the reason shown on each held item.
+2. **Contradiction alerts:** numbers with the same unit, dates, budgets, urgency, mobile or desktop only, and features both asked for and excluded. Both quotes are shown side by side; neither counts as confirmed until you choose.
+3. **Hinglish flags (experimental):** a short phrase list, highlighted, each with a polite question.
+
+## AI, libraries and services
+
+- **In the app:** Anthropic API, model `claude-haiku-5-5`, called with plain `fetch`. One library: Zod 3.25.76. No datasets; word lists and sample messages were written for this project.
+- **Tools:** Node's built-in test runner; headless Chrome with Playwright for browser checks.
+- **Services:** GitHub and Vercel.
+- **Cost:** about $0.001 per review at 3,000 input and 1,500 output tokens at $0.10 and $0.50 per million. Token use has not been measured.
 
 ## Testing
 
-17 automated tests passed. They cover vague, detailed, contradictory, very short, Hinglish, negated, empty, very long and instruction-like input, exact quotes and the question limit.
+What was checked:
 
-A headless Chromium browser at 375 px width checked errors, samples, copy, download, edit warnings and safe display of pasted HTML. No browser errors or sideways scrolling were seen.
+- `npm test`: 46 tests pass, including one for each reported bug. The model is faked in every test.
+- Headless Chrome at 375 px: no sideways scrolling; every enabled button, text box and menu could be reached with Tab and showed a focus outline; pasted HTML stayed as text; rules-only mode confirmed nothing.
+- `node eval/run.js` (rules only, 10 development messages): 22 of 22 stated requirements found, 2 of 2 planted contradictions, 2 of 2 vague words. Nothing is confirmed in this mode, so it says nothing about wrong confirmations. The messages and labels were written by the same AI that wrote the code, so these figures are not independent evidence.
 
-Messages outside the first tests exposed wrong results: a competitor's features and a disliked feature were marked Confirmed. Both were fixed and added to the tests.
+**Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
 
-Not done: testing on a real phone or Safari, a keyboard-only or screen-reader check, and the 20-message hand-labelled evaluation planned in Round 1. No accuracy figure is claimed.
+To measure the model:
+
+```
+ANTHROPIC_API_KEY=your-key node eval/run.js --model
+ANTHROPIC_API_KEY=your-key node eval/run.js --model --file eval/unseen.json
+```
+
+`eval/unseen.json` is empty. The participant writes and labels its 10 messages, in the format of `eval/dev.json`, and does not tune the code against them.
 
 ## User testing and feedback
 
-No structured user testing has been recorded yet.
+None recorded yet. The empty template is `USER_FEEDBACK.md`.
 
 ## Known limitations
 
-- An exact quote does not prove the meaning was understood.
-- Unfamiliar wording can be missed or put in the wrong category.
-- Contradiction alerts cover page counts, some deadlines and budgets, urgency, and a few features both requested and excluded.
-- Hinglish support is a short word list.
-- Work is lost when the page is refreshed. Client answers cannot yet be loaded back for re-analysis.
+- An exact quote does not prove the meaning was understood. A wrong category or unfamiliar wording can pass.
+- Words lists are English and short. Sarcasm, earlier conversations and Devanagari text are not handled.
+- Holding back is preferred: words such as "was", "had" or "remove" hold a sentence even when it is a real request.
+- Contradictions across different units or date styles ("5 March" and "next week") are missed. Page counts for two different things can raise a false alert.
+- Greeting, sign-off and responsibility detection are pattern based and will miss some forms.
+- The rate limit is kept in memory, so each server instance counts separately.
+- Instruction-like text written in new ways may not be recognised as such.
+- Work is lost on refresh.
 
 ## Changes from the Round 1 plan
 
 | Planned | Built | Reason |
 |---|---|---|
-| Next.js, TypeScript, Tailwind | Plain HTML, CSS, JavaScript | Simpler to build and explain solo |
-| Anthropic model proposes items | Browser rules only; optional Gemini mode deferred | Works without a key; accuracy fixes came first |
-| Rules-only mode confirms nothing | Rules can confirm, with stated limits | Rules are now the main mode |
-| Schema and Zod validation | Not needed yet | There is no model output to validate |
-| Brief and question list | Two documents with downloads | The developer and client need different things |
-| Contradiction and Hinglish features | Basic versions | Narrow scope, to be extended |
-| 8-10 interviews before development | Not run | No findings are claimed |
-| 20 labelled test messages | Not done | Automated examples used instead |
+| Next.js, TypeScript, Tailwind | Vanilla JS front end and one Vercel serverless function | The vanilla front end already worked; rewriting it in the build window added risk and no user benefit |
+| Anthropic SDK style integration | Plain `fetch` | One request type; one less dependency |
+| Delimiters escaped | Randomly named delimiters | Escaping would change the text and break exact quotes |
+| Temperature not set | Same | |
+| 20 test messages, 10 unseen | 10 development messages; 10 unseen still to be written | Must be written by someone who did not write the code |
+| 8-10 interviews | Not run | No findings are claimed |
+| User trials | Not run | Template added |
+| Four checks | Also hold history ("our old site had") | Found while testing |
+
+## Roadmap
+
+Run the unseen test set and user trials, add client answers back into a review, compare more date forms, and widen Hinglish phrases using real examples collected with consent.
 
 ## Contribution and AI disclosure
 
-Ayush Yadav (solo): problem research and Round 1 plan, scope and priority decisions, repository and deployment.
+**Ayush Yadav (solo):** problem research and Round 1 plan, scope and priority decisions including the Round 2 specification and bug list, repository and deployment.
 
-Claude (Anthropic), an AI assistant, wrote the application code, tests and draft documentation at the participant's direction, and ran the checks above. AI tools were also used for Round 1 research and drafting. No code was taken from other BriefReady projects.
-
-## Three Round 3 improvements
-
-- Stronger support check for hedges, negation and unsupported claims, measured on hand-labelled messages.
-- Wider contradiction alerts, including milestones and conflicting page lists.
-- Better Hinglish flags, tested with real anonymised phrases collected with consent.
-
-Later ideas: load client answers and re-analyse, optional AI assist, then PDF and PowerPoint input.
-
-## Run locally
-
-```
-npm start   # serves the public folder (downloads the "serve" tool on first use)
-npm test    # runs the tests
-```
+**Claude (Anthropic),** an AI assistant, wrote the application code, tests, development test messages and draft documentation at the participant's direction, and ran the checks above. AI tools were also used for Round 1 research and drafting. No code was taken from other BriefReady projects.
