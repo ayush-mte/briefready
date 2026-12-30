@@ -59,7 +59,7 @@ test('readiness follows what a decision blocks, and optional ones are deferred',
 test('brief renders into sections and recommendations stay labelled', () => {
   const a = buildAnalysis(msg, reply({ recommendations: [{ title: 'Web first', detail: 'One codebase.', tradeoff: '', audience: 'client', phase: 'mvp' }] }));
   const titles = briefSections(internalBrief(a)).map((s) => s.title);
-  assert.ok(titles.includes('Permissions') && titles.includes('Readiness'));
+  assert.ok(titles.includes('User roles and permissions') && titles.includes('Recommended mvp') && titles.includes('Readiness'));
   assert.match(clientMessage(a), /not agreed until you approve/);
 });
 test('malformed model output is rejected', async () => {

@@ -1,5 +1,4 @@
 import { CATEGORIES, CONTEXT, EXTRA } from './words.js';
-import { suggestions } from './ideas.js';
 import { isConfirmed, isSupplyDate } from './brief.js';
 import { buildQuestions, MAX_QUESTIONS } from './questions.js';
 import { codeRisks } from './advice.js';
@@ -84,7 +83,7 @@ export function internalDocument(items, conflicts = [], extras = {}) {
   const overview = (live.find((i) => i.category === 'deliverables' && !labelled(i)) ?? live[0])?.quote;
   return [
     'YOUR PROJECT NOTES (do not send to the client)',
-    ...(extras.rulesOnly ? ['RULES ONLY MODE. The model was not used. Labels come from word rules, so check them.'] : []),
+    ...(extras.rulesOnly ? ['INCOMPLETE DRAFT. The AI did not analyse this message. Labels and questions come from word rules.'] : []),
     ...section('READINESS', readiness),
     ...section('OVERVIEW', overview ? [overview] : []),
     ...section('USER ROLES', roles),
@@ -115,8 +114,9 @@ export function questionList(items, conflicts = [], advice = null) {
 
 export function clientDocument(items, conflicts = [], extras = {}) {
   const questions = questionList(items, conflicts, extras.advice).slice(0, MAX_QUESTIONS);
-  const ideas = extras.advice ? extras.advice.ideas : suggestions(items);
-  const lines = ['Hello,', '', 'Thank you for your message. I want to make sure I get it right.',
+  const ideas = extras.advice?.ideas ?? [];
+  const warning = extras.rulesOnly ? ['[INCOMPLETE AUTOMATIC DRAFT, NO AI ANALYSIS. Check it and delete this line before sending.]', ''] : [];
+  const lines = [...warning, 'Hello,', '', 'Thank you for your message. I want to make sure I get it right.',
     ...section('WHAT I UNDERSTOOD', summary(items, conflicts, extras.original) ?? confirmedByArea(items))];
   if (questions.length) lines.push('', 'MY QUESTIONS');
   else lines.push('', 'I have no questions. Please reply "yes" if the points above are right.');

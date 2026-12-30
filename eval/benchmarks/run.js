@@ -1,15 +1,28 @@
-// Live Gemini benchmark. Needs GEMINI_API_KEY and GEMINI_PROJECT_ID. Read the output by hand.
-import { readFile } from 'node:fs/promises';
+// LIVE Gemini benchmark: calls the real model. Needs GEMINI_API_KEY.
+//   node eval/benchmarks/run.js [word from a scenario name] [--show]
 import { propose } from '../../api/analyse.js';
 import { buildAnalysis, clientMessage, internalBrief } from '../../public/js/engine.js';
+import { SCENARIOS } from './scenarios.js';
+import { grade } from './grade.js';
 
-const read = (name) => readFile(new URL(name, import.meta.url), 'utf8');
-const cases = { ...JSON.parse(await read('./cases.json')), '9 healthcare': await read('./healthcare.txt') };
-const only = process.argv[2];
-for (const [name, message] of Object.entries(cases)) {
-  if (only && !name.startsWith(`${only} `)) continue;
+const key = process.env.GEMINI_API_KEY;
+if (!key) { console.error('Not run: set GEMINI_API_KEY. This benchmark has no mocked mode.'); process.exit(1); }
+const show = process.argv.includes('--show');
+const only = process.argv.slice(2).find((a) => a !== '--show');
+let passed = 0;
+let total = 0;
+for (const scenario of SCENARIOS.filter((s) => !only || s.id.includes(only))) {
+  total++;
   const started = Date.now();
-  const reply = await propose(message, process.env.GEMINI_API_KEY);
-  const analysis = buildAnalysis(message, reply);
-  console.log(`\n===== ${name} | ${Date.now() - started} ms | ${JSON.stringify(reply.usage)}\n${clientMessage(analysis)}\n\n${internalBrief(analysis)}`);
+  try {
+    const analysis = buildAnalysis(scenario.message, await propose(scenario.message, key));
+    const failures = grade(scenario, analysis);
+    if (!failures.length) passed++;
+    console.log(`\n${failures.length ? 'FAIL' : 'PASS'} ${scenario.id} (${Date.now() - started} ms)${failures.map((f) => `\n  - ${f}`).join('')}`);
+    if (show) console.log(`${clientMessage(analysis)}\n\n${internalBrief(analysis)}`);
+  } catch (error) {
+    console.log(`\nERROR ${scenario.id}: ${error.message}`);
+  }
 }
+console.log(`\n${passed} of ${total} passed against the live model.`);
+process.exitCode = passed === total ? 0 : 1;

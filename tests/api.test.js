@@ -24,12 +24,12 @@ async function call(body, headers = {}, method = 'POST') {
 }
 beforeEach(() => { resetLimit(); delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_MODEL; process.env.GEMINI_PROJECT_ID = 'test-project'; });
 
-test('request: Gemini model, structured JSON output, low thinking', () => {
+test('request: Gemini model, structured JSON output, medium thinking', () => {
   const request = buildRequest('hello');
   assert.equal(request.model, 'gemini-3.8-flash');
   assert.equal(request.generation_config.max_output_tokens, MAX_TOKENS);
   assert.equal(request.response_format[0].mime_type, 'application/json');
-  assert.equal(request.generation_config.thinking_level, 'low');
+  assert.equal(request.generation_config.thinking_level, 'medium');
   assert.ok(request.response_format[0].schema);
   process.env.GEMINI_MODEL = 'another-model';
   assert.equal(buildRequest('hello').model, 'another-model');
@@ -84,4 +84,22 @@ test('setup check identifies Gemini config without revealing key', async () => {
   process.env.GEMINI_API_KEY = 'secret-key';
   const res = await call(undefined, {}, 'GET');
   assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, projectSet: true, model: 'gemini-3.8-flash' });
+});
+
+test('endpoint: Developer API first, Vertex only when the key is refused', async () => {
+  const run = async (statuses, projectId) => {
+    const urls = [];
+    const fetcher = async (url) => {
+      urls.push(new URL(url).host);
+      const status = statuses[urls.length - 1];
+      return status === 200 ? reply(good)() : { ok: false, status, json: async () => ({ error: { message: `code ${status}` } }) };
+    };
+    const error = await propose('a blog', 'k', fetcher, 'm', projectId).then(() => null, (e) => e);
+    return { urls, error };
+  };
+  const dev = 'generativelanguage.googleapis.com';
+  assert.deepEqual((await run([200])).urls, [dev]);
+  assert.deepEqual((await run([401, 200], 'p')).urls, [dev, 'aiplatform.googleapis.com']);
+  assert.deepEqual((await run([429], 'p')).urls, [dev]);
+  assert.equal((await run([403, 401], 'p')).error.status, 403);
 });
