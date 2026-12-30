@@ -1,5 +1,5 @@
 {
   "framework": null,
   "outputDirectory": "public",
-  "functions": { "api/analyse.js": { "maxDuration": 60 } }
+  "functions": { "api/analyse.js": { "maxDuration": 300 } }
 }

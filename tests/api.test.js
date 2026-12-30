@@ -103,3 +103,22 @@ test('endpoint: Developer API first, Vertex only when the key is refused', async
   assert.deepEqual((await run([429], 'p')).urls, [dev]);
   assert.equal((await run([403, 401], 'p')).error.status, 403);
 });
+
+test('each failure reports its step, without the key or client text', async (t) => {
+  process.env.GEMINI_API_KEY = 'secret-key';
+  const logs = [];
+  t.mock.method(console, 'error', (...args) => logs.push(args.join(' ')));
+  const cases = [
+    [async () => { throw new DOMException('slow', 'TimeoutError'); }, 'timeout'],
+    [reply('{"findings":['), 'bad_json'],
+    [reply('{"findings":"Ravi wants an app"}'), 'bad_shape'],
+    [reply(good, 'INCOMPLETE'), 'incomplete'],
+    [async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'bad secret-key "Ravi wants an app for his clinic"' } }) }), 'upstream_400'],
+  ];
+  for (const [fetcher, code] of cases) {
+    resetLimit();
+    t.mock.method(globalThis, 'fetch', fetcher);
+    assert.equal((await call({ message: 'x' })).body.code, code);
+  }
+  assert.doesNotMatch(logs.join('\n'), /secret-key|Ravi/);
+});

@@ -62,7 +62,8 @@ export async function requestProposals(message, fetcher = fetch) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !(Array.isArray(data.items) || Array.isArray(data.findings))) {
-    throw Object.assign(new Error(data.error || 'The model could not be reached.'), { status: response.status });
+    const reason = data.error || 'The model could not be reached.';
+    throw Object.assign(new Error(`${reason} (code: ${data.code || `http_${response.status}`})`), { status: response.status });
   }
   return data;
 }
