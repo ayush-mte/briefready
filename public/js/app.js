@@ -50,8 +50,8 @@ function originalView() {
 const missing = () => topicQuestions(items, openConflicts(conflicts));
 const risks = () => [...codeRisks(original), ...(advice?.risks || [])];
 const questions = () => smart ? clientQuestions(smart) : questionList(items, openConflicts(conflicts), advice);
-// rulesOnly is false so the documents carry no technical notes; the page says "Automatic draft".
-const extras = () => ({ original, advice, rulesOnly: false });
+// Without the model, both documents say they are incomplete, so a copy cannot pass as an AI analysis.
+const extras = () => ({ original, advice, rulesOnly: advice === null });
 const briefText = () => smart ? internalBrief(smart) : internalDocument(items, openConflicts(conflicts), extras());
 const messageText = () => smart ? clientMessage(smart) : clientDocument(items, openConflicts(conflicts), extras());
 
@@ -161,19 +161,18 @@ async function analyse() {
   control.disabled = true;
   control.textContent = 'Analysing...';
   let reply = null;
-  let failed = false;
+  let failure = null;
   try {
     reply = await requestProposals(text);
   } catch (error) {
-    // 503 means this site has no model set up, which is not a failure of this request.
-    failed = error.status !== 503;
+    failure = error.message || 'The model could not be reached.';
   }
   control.disabled = false;
   control.textContent = 'Analyse project';
 
-  // Keep good results on screen rather than replace them with something weaker.
-  if (failed && shown) {
-    showError('The analysis could not be completed. Your previous results are still shown.', true);
+  // The keyword draft is much weaker, so it is shown only when the user asks for it.
+  if (failure) {
+    showError(`The analysis could not be completed. ${failure}${shown ? ' Your previous results are still shown.' : ''}`, true);
     return;
   }
   try {
@@ -183,8 +182,7 @@ async function analyse() {
     showError('Something went wrong while analysing this message.');
     return;
   }
-  if (failed) showError('The full analysis could not be completed, so the results below are a basic draft.');
-  else jump('questions-section');
+  jump('questions-section');
 }
 
 function analysisText() {

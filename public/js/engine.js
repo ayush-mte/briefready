@@ -4,7 +4,7 @@ import { splitSentences } from './split.js';
 
 export const KINDS = {
   confirmed: 'Confirmed', implied: 'Strongly implied', approximate: 'Approximate', proposed: 'Proposed, not final',
-  conditional: 'Conditional', unresolved_implementation: 'Implementation undecided', existing_asset: 'Existing asset',
+  conditional: 'Conditional', unresolved_implementation: 'Unresolved', existing_asset: 'Existing asset',
   client_responsibility: 'Client responsibility', developer_responsibility: 'Development team responsibility',
   external_dependency: 'External dependency', future_phase: 'Future phase', exclusion: 'Excluded', missing: 'Missing and material',
 };
@@ -108,24 +108,59 @@ export function buildAnalysis(original, reply) {
     .filter((s) => (s.text.match(/\S+/g) || []).length > 3 && !spans.some((x) => x.start < s.end && x.end > s.start))
     .map((s) => s.text);
 
-  const analysis = { schema: 2, summary: list(reply.summary).map((s) => text(s)).filter((s) => s && !inventedMoney(s, original)),
-    objectiveClear: reply.objectiveClear !== false, findings, unverified, conflicts, recommendations, questions, engineering,
-    uncovered, rejected, risks: list(reply.risks).map((r) => text(r)).filter((r) => r && !inventedMoney(r, original)) };
+  const clean = (values) => list(values).map((v) => text(v)).filter((v) => v && !inventedMoney(v, original));
+  // "stated" must be backed by the client's words, otherwise it is downgraded.
+  const backed = (basis, quote, fallback) => (basis === 'stated' && !locate(original, quote) ? fallback : basis);
+  const profile = reply.project ?? {};
+  const project = { type: text(profile.type, 120), businessModel: text(profile.businessModel), objective: text(profile.objective),
+    roles: list(profile.roles).map((r) => ({ name: text(r.name, 80), does: text(r.does, 300),
+      basis: backed(['stated', 'implied'].includes(r.basis) ? r.basis : 'recommended', r.quote, 'implied') }))
+      .filter((r) => r.name) };
+  const acceptance = list(reply.acceptance).map((a) => ({ criterion: text(a.criterion),
+    basis: backed(a.basis === 'stated' ? 'stated' : 'proposed', a.quote, 'proposed') }))
+    .filter((a) => a.criterion && !inventedMoney(a.criterion, original));
+
+  // A risk must say what, why and what to do, and any quote must be real.
+  const risks = [];
+  for (const raw of list(reply.risks)) {
+    const risk = { issue: text(raw.issue), why: text(raw.why), affects: text(raw.affects), action: text(raw.action),
+      quote: locate(original, raw.quote)?.quote ?? '' };
+    if (!risk.issue || !risk.why || !risk.action) rejected.push(`Risk without a reason or action: ${risk.issue}`);
+    else if (text(raw.quote) && !risk.quote) rejected.push(`Risk quoting words the client never wrote: ${risk.issue}`);
+    else if (inventedMoney(`${risk.issue} ${risk.why} ${risk.action}`, original)) rejected.push(`Risk with an invented amount: ${risk.issue}`);
+    else risks.push(risk);
+  }
+  const warnings = questions.filter((q) => !q.recommendation).map((q) => `No recommended default, add one before sending: ${q.question}`);
+
+  const analysis = { schema: 2, summary: clean(reply.summary), objectiveClear: reply.objectiveClear !== false,
+    project, findings, unverified, conflicts, recommendations, questions, engineering, uncovered, rejected, warnings,
+    acceptance, risks, assumptions: clean(reply.assumptions), developerDuties: clean(reply.developerDuties),
+    budgetNotes: clean(reply.budgetNotes) };
   analysis.readiness = readiness(analysis);
   return analysis;
 }
+
+const STAGES = [
+  ['Provisional estimate', ['estimate']],
+  ['Final quotation', ['estimate', 'architecture']],
+  ['Scope approval', ['estimate', 'architecture', 'acceptance']],
+  ['Architecture and development', ['estimate', 'architecture']],
+  ['Testing and sign off', ['acceptance']],
+];
 
 // Based on what each open decision blocks, never on a count of missing details.
 export function readiness({ findings, conflicts, questions, objectiveClear }) {
   const open = [...conflicts.map((c) => ({ blocks: c.blocks, label: `Conflict: ${c.topic || c.question}` })),
     ...questions.map((q) => ({ blocks: q.blocks, label: q.topic || q.question }))];
-  const at = (level) => open.filter((o) => o.blocks === level).map((o) => o.label);
-  const result = (status, reasons) => ({ status, reasons });
-  if (!objectiveClear || !findings.some((f) => f.kind !== 'missing')) {
-    return result('Needs clarification', ['The product and its main workflow are not yet known.', ...at('estimate')]);
-  }
-  const conflictStops = conflicts.filter((c) => c.blocks === 'estimate');
-  if (conflictStops.length) return result('Blocked by a material decision', at('estimate'));
+  const at = (...levels) => open.filter((o) => levels.includes(o.blocks)).map((o) => o.label);
+  const known = objectiveClear && findings.some((f) => f.kind !== 'missing');
+  const stages = STAGES.map(([stage, levels]) => {
+    const blockers = known ? at(...levels) : ['the product and its main workflow are not yet known', ...at(...levels)];
+    return { stage, ready: !blockers.length, blockers };
+  });
+  const result = (status, reasons) => ({ status, reasons, stages });
+  if (!known) return result('Needs clarification', ['The product and its main workflow are not yet known.', ...at('estimate')]);
+  if (conflicts.some((c) => c.blocks === 'estimate')) return result('Blocked by a material decision', at('estimate'));
   if (at('estimate').length) return result('Needs clarification', at('estimate'));
   if (at('architecture').length) return result('Ready for estimation, with stated assumptions', at('architecture'));
   if (at('acceptance').length) return result('Ready for technical planning', at('acceptance'));
@@ -146,35 +181,77 @@ export function clientQuestions(analysis) {
 
 export function clientMessage(analysis) {
   const all = clientQuestions(analysis);
-  const now = all.filter((q) => q.priority !== 'Optional').slice(0, MAX_CLIENT_QUESTIONS);
-  const later = all.filter((q) => !now.includes(q));
-  const ideas = analysis.recommendations.filter((r) => r.audience === 'client');
+  const before = all.filter((q) => q.priority === 'Critical');
+  const building = all.filter((q) => q.priority === 'Important');
+  const later = all.filter((q) => q.priority === 'Optional');
+  // Estimate blockers are never cut. Development questions fill what room is left.
+  const soon = building.slice(0, Math.max(0, MAX_CLIENT_QUESTIONS - before.length));
+  const next = building.slice(soon.length);
+  const ideas = analysis.recommendations.filter((r) => r.audience === 'client'
+    && !analysis.questions.some((q) => similar(`${r.title} ${r.detail}`, `${q.topic} ${q.recommendation}`))).slice(0, 3);
+  const short = (q) => q.text.split('\n').slice(-2).join(' ');
   const lines = ['Hello,', '', 'Thank you for the details. Here is my understanding and what we need to settle.',
     ...section('WHAT I UNDERSTOOD', analysis.summary),
     ...section('OUR SUGGESTIONS (not agreed until you approve)', ideas.map((r) => `${r.title}: ${r.detail}`))];
-  if (now.length) {
-    lines.push('', 'DECISIONS WE NEED');
-    now.forEach((q, i) => lines.push('', `${i + 1}. ${q.text}`, 'Your answer:'));
-  } else lines.push('', 'We have what we need to proceed. Please tell us if anything above is wrong.');
-  lines.push(...section('CAN BE DECIDED LATER', later.map((q) => `- ${q.text.split('\n').at(-1)}`)), '', 'Thank you.');
+  let number = 0;
+  const ask = (title, group) => {
+    if (!group.length) return;
+    lines.push('', title);
+    for (const q of group) {
+      lines.push('', `${++number}. ${q.text}`);
+      if (q.priority === 'Critical' && q.why) lines.push(`Why we ask: ${q.why}`);
+      lines.push('Your answer:');
+    }
+  };
+  ask('DECISIONS NEEDED BEFORE WE ESTIMATE', before);
+  ask('DECISIONS NEEDED BEFORE WE BUILD', soon);
+  if (!before.length && !soon.length) lines.push('', 'We have what we need to proceed. Please tell us if anything above is wrong.');
+  lines.push(...section('WE WILL ASK THESE NEXT', next.map((q) => `- ${short(q)}`)),
+    ...section('CAN BE DECIDED LATER', later.map((q) => `- ${short(q)}`)), '', 'Thank you.');
   return lines.join('\n');
 }
 
+const BASIS = { stated: 'Confirmed', implied: 'Strongly implied', recommended: 'Recommendation, not confirmed', proposed: 'Recommendation, not confirmed' };
+const WHEN = { estimate: 'Before estimate', architecture: 'Before development', acceptance: 'Before sign off', nothing: 'Can wait' };
+// Each finding is listed once: its kind decides the section first, then its area.
+const BY_KIND = { exclusion: 'excluded', existing_asset: 'assets', client_responsibility: 'client', developer_responsibility: 'developer',
+  external_dependency: 'depends', future_phase: 'future', unresolved_implementation: 'open', missing: 'open' };
+const BY_AREA = { feature: 'features', payment: 'features', integration: 'features', users: 'roles', permission: 'roles',
+  nonfunctional: 'quality', security: 'quality', budget: 'money', timeline: 'money', acceptance: 'accept',
+  overview: 'overview', objective: 'objective', support: 'other', other: 'other' };
+
 export function internalBrief(analysis) {
-  const { findings, conflicts, recommendations, engineering, readiness: ready } = analysis;
+  const { findings, conflicts, recommendations, engineering, project, readiness: ready } = analysis;
   const line = (f) => `[${KINDS[f.kind]}] ${f.statement}${f.note ? ` (${f.note})` : ''}${f.quote ? ` | Client wrote: ${f.quote}` : ''}`;
-  const advice = (r) => `${r.title}: ${r.detail}${r.tradeoff ? ` Trade-off: ${r.tradeoff}` : ''}`;
+  const found = (bucket) => findings.filter((f) => (BY_KIND[f.kind] ?? BY_AREA[f.area]) === bucket).map(line);
+  const advice = (r) => `[Recommendation] ${r.title}: ${r.detail}${r.tradeoff ? ` Trade-off: ${r.tradeoff}` : ''}`;
+  const excluded = found('excluded');
   return [
     'YOUR PROJECT NOTES (do not send to the client)',
-    ...section('READINESS', [ready.status, ...ready.reasons]),
+    ...section('READINESS', [ready.status, ...ready.reasons.map((r) => `Open: ${r}`),
+      ...ready.stages.map((s) => `${s.stage}: ${s.ready ? 'ready' : `waiting on ${s.blockers.join('; ')}`}`)]),
+    ...section('PROJECT OVERVIEW', [project.type && `Type: ${project.type}`,
+      project.businessModel && `How it works (our reading): ${project.businessModel}`, ...found('overview')].filter(Boolean)),
+    ...section('BUSINESS OBJECTIVE', [project.objective && `Our reading: ${project.objective}`, ...found('objective')].filter(Boolean)),
+    ...section('USER ROLES AND PERMISSIONS', [...project.roles.map((r) => `[${BASIS[r.basis]}] ${r.name}: ${r.does}`), ...found('roles')]),
     ...section('CONTRADICTIONS', conflicts.map((c) => `${c.topic}: ${c.a} / ${c.b}. ${c.impact}`)),
-    ...Object.entries(AREAS).flatMap(([key, title]) => section(title, findings.filter((f) => f.area === key).map(line))),
-    ...section('PROPOSED FIRST RELEASE (our recommendation)', recommendations.filter((r) => r.phase === 'mvp').map(advice)),
-    ...section('RECOMMENDED FOR LATER', recommendations.filter((r) => r.phase === 'later').map(advice)),
-    ...section('OPEN DECISIONS', analysis.questions.map((q) => `${q.question} Blocks: ${q.blocks}. ${q.why}`)),
-    ...section('ENGINEERING DECISIONS (do not ask the client)', engineering.map((q) => `${q.question} ${q.recommendation}`)),
-    ...section('RISKS AND ASSUMPTIONS', analysis.risks),
-    ...section('NOT INCLUDED', findings.some((f) => f.kind === 'exclusion') ? [] : ['No explicit exclusions provided.']),
+    ...section('FUNCTIONAL REQUIREMENTS', found('features')),
+    ...section('NON FUNCTIONAL REQUIREMENTS', found('quality')),
+    ...section('CONFIRMED EXCLUSIONS', excluded.length ? excluded : ['No explicit exclusions provided.']),
+    ...section('EXISTING ASSETS', found('assets')),
+    ...section('UNRESOLVED DECISIONS', [...analysis.questions.map((q) => `${WHEN[q.blocks]}: ${q.question}${q.recommendation ? ` Proposed default: ${q.recommendation}` : ''}`), ...found('open')]),
+    ...section('ASSUMPTIONS', analysis.assumptions),
+    ...section('DEPENDENCIES', found('depends')),
+    ...section('CLIENT RESPONSIBILITIES', found('client')),
+    ...section('DEVELOPER RESPONSIBILITIES', [...found('developer'), ...analysis.developerDuties.map((d) => `[Proposed] ${d}`)]),
+    ...section('ACCEPTANCE CRITERIA', [...found('accept'), ...analysis.acceptance.map((a) => `[${BASIS[a.basis]}] ${a.criterion}`)]),
+    ...section('BUDGET AND TIMELINE', [...found('money'), ...analysis.budgetNotes]),
+    ...section('SCOPE RISKS', analysis.risks.map((r) => `${r.issue} Why: ${r.why}${r.affects ? ` Affects: ${r.affects}` : ''} Action: ${r.action}${r.quote ? ` | Client wrote: ${r.quote}` : ''}`)),
+    ...section('RECOMMENDED MVP', recommendations.filter((r) => r.phase === 'mvp').map(advice)),
+    ...section('FUTURE PHASE', [...found('future'), ...recommendations.filter((r) => r.phase === 'later').map(advice)]),
+    ...section('OTHER STATED DETAILS', found('other')),
+    ...section('ENGINEERING DECISIONS, NOT FOR THE CLIENT', engineering.map((q) => `${q.question} ${q.recommendation}`)),
+    ...section('CHECK BEFORE SENDING', analysis.warnings),
     ...section('NOT CLASSIFIED, READ THESE YOURSELF', analysis.uncovered),
     ...section('UNVERIFIED, NOT TRACEABLE TO THE MESSAGE', analysis.unverified.map((f) => f.statement)),
   ].join('\n');

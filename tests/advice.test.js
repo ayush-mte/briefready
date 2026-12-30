@@ -24,7 +24,9 @@ test('rules mode: answered facts are not asked back, and all facts and risks app
   assert.match(questions, /data protection/);
   for (const fact of ['Vue', '$4,500', '900 users', 'logo']) assert.ok(client.includes(fact), fact);
   const notes = internalDocument(items, [], { original: text, rulesOnly: true });
-  for (const part of [/RULES ONLY/, /Data protection:/, /Budget:/, /Timeline:/, /You: the development team/]) assert.match(notes, part);
+  for (const part of [/INCOMPLETE DRAFT/, /Data protection:/, /You: the development team/]) assert.match(notes, part);
+  // Stating a budget or a date is not a risk.
+  assert.doesNotMatch(notes, /(Budget|Timeline): inferred risk/);
   assert.doesNotMatch(notes, /Not placed in an area/);
 });
 

@@ -41,8 +41,6 @@ export function codeRisks(original) {
     if (found) risks.push(`${title}: inferred risk, ${severity}. Client wrote: ${found.trim()} ${why}`);
   };
   add('Data protection', 'high', DATA, 'Personal or payment data may bring legal duties. Agree what is stored and who is responsible before you quote.');
-  add('Budget', 'check', /\bbudget\b|[$₹]\s?\d/i, 'It may not cover the whole list, testing, hosting and paid services. Estimate first, then agree a smaller first version if needed.');
-  add('Timeline', 'check', /\bwithin \w+ (?:days?|weeks?|months?)\b|\bdeadline\b/i, 'The full list may not fit. Agree what can wait for a later version.');
   add('Open choices', 'medium', UNDECIDED, 'This can change cost and time. Agree who decides and by when.');
   return risks;
 }

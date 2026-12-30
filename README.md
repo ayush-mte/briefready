@@ -26,14 +26,15 @@ Without a key the app runs in rules-only mode: sentences that pass the word-rule
 |---|---|
 | `GEMINI_API_KEY` | Required for the model. Server only; never sent to the browser. |
 | `GEMINI_MODEL` | Model ID. Set it to `gemini-3.8-flash` (also the default). |
-| `GEMINI_PROJECT_ID` | Required Google Cloud project ID for the Gemini Interactions endpoint. |
+| `GEMINI_PROJECT_ID` | Optional. Only used to try the Vertex endpoint if the Developer API refuses the key. |
+| `GEMINI_THINKING` | Optional thinking level, default `medium`. |
 
 ## Deploy (Vercel)
 
 1. Project Settings, General: **Root Directory** must be empty (the repository root), Framework Preset "Other".
-2. Settings, Environment Variables: add `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`, and `GEMINI_PROJECT_ID` (the Google Cloud project ID linked to the AI Studio API key).
+2. Settings, Environment Variables: add `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`, (`GEMINI_PROJECT_ID` is optional).
 3. Push to `main`, or redeploy. Environment variable changes need a new deployment.
-4. Review your Google AI Studio usage and quotas. The app's rate limit is not a spend limit. The app's rate limit is not a spend limit.
+4. Review your Google AI Studio usage and quotas. The app's rate limit is not a spend limit.
 
 The latest version has a "Words to clarify" section after a review and a privacy note that mentions Google Gemini.
 
@@ -75,7 +76,7 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **No temperature, no tools.** Effort is `low`, `max_output_tokens` is 16,000.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
-- **Failure.** If no model is set up, the page shows the word-rule results marked "Automatic draft". If a model call fails, the page says so and offers Try again; earlier results stay on screen. Sentences that pass the word rules are Confirmed (with any label); vague or conflicting ones are held. Open `/api/analyse` in a browser to see whether the key and project ID are configured (no model call, neither secret is shown).
+- **Failure.** If the model call fails, the page shows the reason and offers Try again. The keyword draft appears only when the user asks for it, and both documents are marked incomplete.
 - **Nothing is silently dropped.** Sentences the model did not list are still shown, unconfirmed.
 - **Code adds one thing itself:** a "client will send this" item and date, if the model left it out. It faces the same four checks.
 - Pasted text is inserted with `textContent`, under a Content Security Policy.
@@ -103,18 +104,7 @@ What was checked:
 
 **Not done:** no call to the real model, so there are no model accuracy, latency or cost results; no real phone, Safari or screen reader; the 10 unseen messages; user testing.
 
-To read full outputs for five project types: `GEMINI_API_KEY=your-key node eval/try.js`. This has not been run with the real model.
-
-To score the food-delivery message: `node eval/score.js` (set `GEMINI_API_KEY` to score the model, 3 runs). Rules only keeps 72 of 72 listed phrases, but these phrases and rules were written together, so it is not independent evidence.
-
-To measure the model:
-
-```
-GEMINI_API_KEY=your-key node eval/run.js --model
-GEMINI_API_KEY=your-key node eval/run.js --model --file eval/unseen.json
-```
-
-`eval/unseen.json` is empty. The participant writes and labels its 10 messages, in the format of `eval/dev.json`, and does not tune the code against them.
+For live model checks see "Analysis engine" below. `node eval/run.js` scores the keyword draft only.
 
 ## User testing and feedback
 
@@ -161,5 +151,5 @@ This section replaces earlier descriptions of rules deciding what the model may 
 
 - Gemini classifies each statement, finds conflicts, applies a sufficiency gate, recommends and asks.
 - `public/js/engine.js` checks quotes against the message, drops invented amounts and duplicate questions, lists unclassified sentences and computes readiness from what each open decision blocks. It does not reclassify meaning.
-- The word-rule path is used only when the model is unavailable, and the page says the result is incomplete.
-- `npm test` uses mocked replies. Live quality: `GEMINI_API_KEY=... GEMINI_PROJECT_ID=... node eval/benchmarks/run.js`.
+- The keyword draft is shown only on request and is marked incomplete.
+- `npm test` uses mocked replies. Live quality over 12 scenarios: `GEMINI_API_KEY=... node eval/benchmarks/run.js --show`. It has no mocked mode.

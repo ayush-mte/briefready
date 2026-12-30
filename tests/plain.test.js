@@ -9,7 +9,8 @@ test('no markdown symbols in either document', () => {
   for (const text of [clientDocument(items), internalDocument(items)]) assert.doesNotMatch(text, /[#*_]|\[ \]/);
 });
 
-test('extras are offered only when not already mentioned', () => {
-  assert.match(clientDocument(rulesOnly('Build a website.')), /pay online/);
-  assert.doesNotMatch(clientDocument(rulesOnly('Build a website with online payments.')), /pay online/);
+test('the draft without AI offers no generic extras and says it is incomplete', () => {
+  const draft = clientDocument(rulesOnly('Build a website.'), [], { rulesOnly: true });
+  assert.doesNotMatch(draft, /pay online|OPTIONAL IDEAS/);
+  assert.match(draft, /^\[INCOMPLETE AUTOMATIC DRAFT/);
 });

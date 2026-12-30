@@ -22,7 +22,7 @@ export function fold(id, className, title, count, openByDefault) {
   return box;
 }
 
-const GROUP_TITLES = { Critical: 'Decide before quoting', Important: 'Confirm before building', Optional: 'Nice to know' };
+const GROUP_TITLES = { Critical: 'Decide before quoting', Important: 'Confirm before building', Optional: 'Can wait until later' };
 
 export function renderQuestions(questions) {
   const box = $('question-list');
