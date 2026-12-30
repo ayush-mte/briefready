@@ -5,7 +5,7 @@ import { isConfirmed } from './brief.js';
 import { UNDECIDED } from './labels.js';
 import { DATA, JURISDICTION } from './advice.js';
 
-const AMOUNT = /(?:₹|\$|\brs\.?|\binr)\s?\d[\d,.]*(?:\s?(?:k|lakhs?|crores?))?|\b\d[\d,.]*\s?(?:k|lakhs?|crores?|rupees)\b|\bbudget\b[^.\d]{0,30}\d[\d,.]*/i;
+const AMOUNT = /(?:₹|\$|\brs\.?|\binr)\s?\d[\d,.]*(?:\s?(?:k|lakhs?|crores?))?|\b\d[\d,.]*\s?(?:k|lakhs?|crores?|rupees)\b|\bbudget\b[^.\d]{0,30}\d[\d,.]*(?:\s?(?:k|lakhs?|crores?))?/i;
 const DATE = /\b(?:within|in)(?: about| around)? (?:\d+|a|an|one|two|three|four|five|six|a few) (?:days?|weeks?|months?)\b|\bdeadline\b[^.\d]{0,20}\d|\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|\b(?:january|february|march|april|june|july|august|september|october|november|december) \d{1,2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\bby (?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)\b|\b(?:end of|next) (?:week|month)\b/i;
 const NAMED_PAGES = /\b(home|about|contact|menu|gallery|services|products|blog|faq)\b[^.]*,/i;
 const PROVIDER = /\b(razorpay|stripe|paypal|paytm|upi|phonepe|cashfree)\b/i;

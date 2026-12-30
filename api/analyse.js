@@ -5,6 +5,7 @@ import { KINDS, AREAS, BLOCKS, CATEGORIES, PRIORITIES } from '../public/js/engin
 
 export const MAX_LENGTH = 10000;
 export const MAX_TOKENS = 32000;
+export const TIMEOUT_MS = 120_000;
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const PROJECT_ID = () => process.env.GEMINI_PROJECT_ID;
 
@@ -163,7 +164,7 @@ const vertexApi = (projectId) => `https://aiplatform.googleapis.com/v1/projects/
 // AI Studio keys use the Developer API. If it refuses the key and a project ID is
 // set, the Vertex endpoint is tried. The first error is the one reported.
 async function post(request, key, fetcher, projectId) {
-  const signal = AbortSignal.timeout(55_000);
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   let failure;
   for (const endpoint of [DEVELOPER_API, ...(projectId ? [vertexApi(projectId)] : [])]) {
     const response = await fetcher(endpoint, {
@@ -186,7 +187,7 @@ export async function propose(message, key, fetcher = fetch, model = process.env
   const request = buildRequest(message, model);
   const response = await post(request, key, fetcher, projectId);
   const data = await response.json();
-  if (data.status !== 'completed') throw new Error(`Gemini interaction status: ${data.status || 'unknown'}`);
+  if (data.status !== 'completed') throw failed('incomplete', `Gemini interaction status: ${data.status || 'unknown'}`);
   const text = (data.steps || [])
     .filter((step) => step.type === 'model_output')
     .flatMap((step) => step.content || [])
@@ -194,8 +195,13 @@ export async function propose(message, key, fetcher = fetch, model = process.env
     .map((part) => part.text || '')
     .join('')
     .trim();
-  if (!text) throw new Error('Gemini returned no model output');
-  const reply = Reply.parse(JSON.parse(text));
+  if (!text) throw failed('no_output', 'Gemini returned no model output');
+  let json;
+  try { json = JSON.parse(text); } catch { throw failed('bad_json', 'Model output was not valid JSON'); }
+  const checked = Reply.safeParse(json);
+  // Field names and problems only, never values: those can repeat the client's words.
+  if (!checked.success) throw failed('bad_shape', checked.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.code}`).join(', '));
+  const reply = checked.data;
   return {
     ...reply,
     schema: 2,
@@ -203,6 +209,21 @@ export async function propose(message, key, fetcher = fetch, model = process.env
     usage: data.usage ?? null,
     provider: 'google-gemini',
   };
+}
+
+const failed = (code, message) => Object.assign(new Error(message), { code });
+const CODES = {
+  timeout: 'The model took too long to answer.', incomplete: 'The model stopped before finishing its answer.',
+  no_output: 'The model returned nothing.', bad_json: 'The model reply was cut off or not valid JSON.',
+  bad_shape: 'The model reply did not match the expected structure.', network: 'The model service could not be reached.',
+};
+// Which step failed, without the key or anything quoted from the request.
+export function describe(error, key = '') {
+  const code = error.code && CODES[error.code] ? error.code
+    : error.name === 'TimeoutError' ? 'timeout' : error.status ? `upstream_${error.status}` : 'network';
+  let detail = String(error.message);
+  if (key) detail = detail.split(key).join('[key]');
+  return { code, detail: detail.replace(/(["'`]).{20,}?\1/g, '[quoted]').slice(0, 300) };
 }
 
 const REASONS = {
@@ -242,11 +263,12 @@ export default async function handler(req, res) {
   if (!key) return send(res, 503, { error: 'Gemini is not configured on this server. Add the API key.' });
   const ip = req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0];
   if (!allow(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+  const started = Date.now();
   try {
     return send(res, 200, await propose(message, key));
   } catch (error) {
-    console.error('analyse failed:', error.name === 'ZodError' || error instanceof SyntaxError ? 'invalid model output' : error.message);
-    const late = error.name === 'TimeoutError';
-    return send(res, 502, { error: late ? 'The model took too long to answer.' : REASONS[error.status] ?? 'The model did not return a usable answer.' });
+    const { code, detail } = describe(error, key);
+    console.error('analyse failed', JSON.stringify({ code, detail, ms: Date.now() - started, chars: message.length, model: process.env.GEMINI_MODEL || DEFAULT_MODEL }));
+    return send(res, 502, { error: REASONS[error.status] ?? CODES[code] ?? 'The model did not return a usable answer.', code });
   }
 }
