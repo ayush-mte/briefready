@@ -25,7 +25,7 @@ test('workflows are not dates; roles, Rahul and exclusions are reported', () => 
 test('a reply with 100 findings is kept', async () => {
   process.env.GEMINI_PROJECT_ID = 'test-project';
   const findings = Array.from({ length: 100 }, () => ({ quote: 'cart' }));
-  const body = JSON.stringify({ findings, conflicts: [], recommendations: [], questions: [], risks: [], summary: [], objectiveClear: true });
+  const body = JSON.stringify({ findings, decisions: [], recommendations: [], risks: [], summary: [], objectiveClear: true });
   const fetcher = async () => ({ ok: true, json: async () => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: body }] }] }) });
   assert.equal((await propose('cart', 'k', fetcher)).findings.length, 100);
 });

@@ -1,10 +1,10 @@
 // Gemini judges meaning. public/js/engine.js checks evidence and structure.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { KINDS, AREAS, BLOCKS } from '../public/js/engine.js';
+import { KINDS, AREAS, BLOCKS, CATEGORIES, PRIORITIES } from '../public/js/engine.js';
 
 export const MAX_LENGTH = 10000;
-export const MAX_TOKENS = 16000;
+export const MAX_TOKENS = 32000;
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const PROJECT_ID = () => process.env.GEMINI_PROJECT_ID;
 
@@ -19,16 +19,21 @@ const BASIS = pick(['stated', 'implied', 'recommended']);
 const SCHEMA = object({
   findings: array(object({ kind: pick(Object.keys(KINDS)), area: pick(Object.keys(AREAS)), statement: str, quote: str, note: str })),
   project: object({ type: str, businessModel: str, objective: str,
-    roles: array(object({ name: str, does: str, basis: BASIS, quote: str })) }),
-  conflicts: array(object({ topic: str, first: str, second: str, impact: str, question: str, blocks: BLOCK })),
+    roles: array(object({ name: str, does: str, basis: BASIS, quote: str })), workflows: array(str) }),
   objectiveClear: { type: 'boolean' },
   recommendations: array(object({ title: str, detail: str, tradeoff: str, audience: pick(['client', 'team']), phase: pick(['mvp', 'later']) })),
-  questions: array(object({ topic: str, context: str, recommendation: str, question: str, why: str, owner: pick(['client', 'engineering']), blocks: BLOCK })),
+  decisions: array(object({
+    topic: str, category: pick(CATEGORIES), kind: pick(['conflict', 'open']),
+    statements: array(object({ who: str, quote: str })), issue: str, options: array(str),
+    context: str, recommendation: str, reason: str, tradeoff: str, question: str, why: str, ifPostponed: str, impact: str,
+    owner: pick(['client', 'developer', 'joint', 'external']), approver: str,
+    priority: pick(PRIORITIES), blocks: BLOCK,
+  })),
   assumptions: array(str),
   developerDuties: array(str),
   acceptance: array(object({ criterion: str, basis: pick(['stated', 'proposed']), quote: str })),
   budgetNotes: array(str),
-  risks: array(object({ issue: str, why: str, affects: str, action: str, quote: str })),
+  risks: array(object({ issue: str, why: str, affects: str, action: str, quote: str, severity: pick(PRIORITIES), owner: str })),
   summary: array(str),
 });
 
@@ -36,7 +41,7 @@ const SCHEMA = object({
 const records = z.array(z.record(z.unknown())).max(300);
 const strings = z.array(z.string()).max(100);
 const Reply = z.object({
-  findings: records.min(1), conflicts: records, recommendations: records, questions: records,
+  findings: records.min(1), decisions: records, recommendations: records,
   objectiveClear: z.boolean(), summary: strings, risks: records,
   project: z.record(z.unknown()).default({}), assumptions: strings.default([]), developerDuties: strings.default([]),
   acceptance: records.default([]), budgetNotes: strings.default([]),
@@ -69,33 +74,42 @@ which outside services are needed. Use knowledge of how this trade really operat
 per order, what must be booked, verified, stocked, delivered or licensed). This is a way to find gaps, not a
 checklist to ask about. Raise only what matters here and is not already answered or excluded.
 
-4. CONFLICTS. Only statements that cannot both be true, including stakeholders disagreeing. "Website now,
-apps later" is not a conflict. Give both exact quotes and one resolving question with your suggested way out.
+4. DECISIONS. One record per unresolved choice; this is the only list of conflicts and questions.
+Compare what different people want. kind conflict: statements that cannot all be true or all be delivered
+together (who launches what, what is allowed, who may see what, which figure or date holds, an announced
+commitment against a technical estimate). Quote each side exactly in statements, with who only when the
+message says so. Never settle it, and do not assume the latest or most senior person wins unless the
+message gives that authority. kind open: something missing or unapproved that changes the project,
+including an unassigned responsibility or an unverified integration.
+- issue: the exact disagreement or gap. options: the realistic choices.
+- recommendation: a default for THIS business, starting "We recommend" and naming the actual services,
+steps or rules. It is never approved. Any new period, rate or policy is a proposal. If evidence cannot
+support a default, leave it empty and give options.
+- reason, tradeoff, impact (scope, cost, timeline, architecture or operations, only what applies),
+ifPostponed: short and specific.
+- context: one plain sentence. question: ask to approve or change the default, one decision only.
+- why: one sentence a non-technical client understands.
+- owner: client (business policy), developer (database, APIs, architecture, how permissions are built;
+never ask the client), joint (provider, hosting or running-cost choices), external (waits on a third party).
+- approver: who must approve, or "not stated".
+- priority by effect on the project, not by how empty a field is.
+- blocks: estimate (no responsible price without it, even with a stated assumption), scope (before scope
+approval), architecture (before design and development), acceptance (before testing), nothing (later).
 
-5. QUESTIONS. Ask only if the answer is not anywhere in the message and would change cost, time,
-architecture, security, legal duty or acceptance. Technical choices (database, login method, libraries,
-encryption) have owner engineering. At most 7 client questions, most important first. A simple project
-should need only a few; zero is a valid answer.
-- context: the business situation in one plain sentence, specific to this client.
-- recommendation: REQUIRED. A concrete default in the form "We recommend ..." naming the actual items
-(page names, fields, steps, channels, rules) that fit this business, with the trade-off if there is one.
-- question: ask them to accept or change it, naming one extra choice if useful. One decision only; do not
-bundle unrelated things.
-- why: one plain sentence a non-technical client understands.
-Never ask the client to design it for you ("What should the form ask for?", "What should the pages be?"),
-never repeat their requirement back as a question, never ask for an exact figure when an approximate one serves.
-blocks: estimate (no responsible price without it, even with a stated assumption), architecture (changes the
-design; price possible on an assumption), acceptance (needed before sign-off), nothing (can wait).
-Small content or layout choices that you can give a default for do not block an estimate.
+5. QUESTION LIMITS. Ask only what the message does not answer and what changes cost, time, scope,
+architecture, security, legal duty or acceptance. A small project should have only a few; zero is valid.
+Merge choices that are really one decision; never bundle unrelated ones. Never ask the client to design
+the software, repeat a requirement back, or ask again for a figure already given.
 
 6. INTERNAL NOTES, for the development team.
 - assumptions: what the estimate takes for granted until confirmed.
+- project.workflows: each main workflow as short steps, marking unconfirmed steps (proposed).
 - developerDuties: what the team will have to do, only as far as this scope needs.
 - acceptance: testable criteria. stated (quote it) or proposed.
 - budgetNotes: whether budget and date are confirmed, approximate, conditional, unapproved or conflicting;
 which running or third-party costs are unspecified. A figure being tight is a judgment: give the reason.
 - risks: only specific ones with evidence in this project: issue, why it matters, what it affects, what to do,
-and the quote that raises it (empty if it is about something absent). Having a budget or a deadline is not a
+the quote that raises it (empty if it is about something absent), severity and owner ("not assigned" if none). Having a budget or a deadline is not a
 risk. Unspecified hosting or domain costs are a budgetNote, not proof the budget is too small. If there is no
 real risk, return none.
 - recommendations: a simple first release (phase mvp) and worthwhile later options (phase later). Never state

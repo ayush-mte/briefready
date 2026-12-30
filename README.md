@@ -152,4 +152,4 @@ This section replaces earlier descriptions of rules deciding what the model may 
 - Gemini classifies each statement, finds conflicts, applies a sufficiency gate, recommends and asks.
 - `public/js/engine.js` checks quotes against the message, drops invented amounts and duplicate questions, lists unclassified sentences and computes readiness from what each open decision blocks. It does not reclassify meaning.
 - The keyword draft is shown only on request and is marked incomplete.
-- `npm test` uses mocked replies. Live quality over 12 scenarios: `GEMINI_API_KEY=... node eval/benchmarks/run.js --show`. It has no mocked mode.
+- `npm test` uses mocked replies. Conflicts and client questions come from one `decisions` list. Live quality over 13 scenarios: `GEMINI_API_KEY=... node eval/benchmarks/run.js --show`. It has no mocked mode.

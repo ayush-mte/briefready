@@ -5,7 +5,7 @@ import handler, { propose, buildRequest, resetLimit, MAX_TOKENS } from '../api/a
 
 const good = JSON.stringify({
   findings: [{ kind: 'confirmed', area: 'feature', statement: 'blog', quote: 'a blog', note: '' }],
-  conflicts: [], recommendations: [], questions: [], risks: [], summary: [], objectiveClear: true,
+  decisions: [], recommendations: [], risks: [], summary: [], objectiveClear: true,
 });
 const reply = (text, finishReason = 'STOP') => async () => ({
   ok: true,
