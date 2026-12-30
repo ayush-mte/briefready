@@ -6,7 +6,12 @@ const healthcare = readFileSync(new URL('./healthcare.txt', import.meta.url), 'u
 const bakery = `We need a 5-page website for our bakery. Users can order through a booking form. We will provide all photos and text. No login needed. Deliver by 20 January. Budget ₹25,000. Two rounds of revisions. Priya approves the final design. Work is complete when the form is tested on phones.`;
 
 // ask: topics the output should raise. never: must not be asked or listed as a requirement.
+const homecare = `We are building a home healthcare marketplace. The founder wants blood collection, nursing and physiotherapy at launch. The operations manager also wants doctor consultations. Elderly care should be bookable. Patients upload prescriptions and reports. Clinic administrators must not automatically access all medical records. The founder wants clinics to download records, but this is not approved. Online payment is preferred. The founder says no cash. Operations expects some patients to pay cash after the visit. A 15% commission was discussed but not approved. Marketing has announced mobile apps at launch; the founder says web first. The founder prefers a budget of 2.5 lakh; 3.5 lakh was discussed but not approved. Marketing announced a 60 day launch; our consultant estimates 90 days. We have a WhatsApp Business account but do not know if it can be integrated. Professionals must be verified, but nobody is assigned to do it. Refunds, cancellations, settlements and gateway charges are not decided.`;
+
 export const SCENARIOS = [
+  { id: 'home healthcare marketplace', message: homecare, conflicts: 4, notReady: true, unapproved: /3\.5 lakh|15%/,
+    confirmed: [/must not automatically access/i],
+    ask: [/consultation/i, /cash/i, /app/i, /budget|lakh/i, /60|90|launch date/i, /download/i, /commission/i, /whatsapp/i, /verif/i, /refund|cancel/i, /consent|privacy/i] },
   { id: 'bakery', message: bakery,
     confirmed: [/5-page|five.page/i, /form/i, /photos/i, /20 January/, /25,000/, /two rounds|2 rounds/i, /Priya/, /phones/i],
     ask: [/pages?\b/i, /quantity|product|item|cake/i, /pick.?up|collect|deliver/i, /confirm|enquir|acknowledg|notif/i],

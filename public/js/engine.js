@@ -14,7 +14,11 @@ export const AREAS = {
   budget: 'BUDGET', timeline: 'TIMELINE', payment: 'PAYMENTS', integration: 'THIRD PARTY SERVICES',
   support: 'DELIVERY AND SUPPORT', acceptance: 'ACCEPTANCE CRITERIA', other: 'OTHER',
 };
-export const BLOCKS = ['estimate', 'architecture', 'acceptance', 'nothing'];
+export const BLOCKS = ['estimate', 'scope', 'architecture', 'acceptance', 'nothing'];
+export const PRIORITIES = ['critical', 'high', 'medium', 'low'];
+export const CATEGORIES = ['scope', 'feature', 'roles and permissions', 'workflow', 'payment', 'pricing', 'scheduling', 'data and privacy',
+  'security', 'integration', 'platform', 'operations', 'budget', 'timeline', 'acceptance', 'future phase'];
+const OWNERS = { client: 'Client approval required', developer: 'Developer technical decision', joint: 'Joint decision', external: 'External dependency' };
 export const MAX_CLIENT_QUESTIONS = 7;
 const RANK = Object.fromEntries(BLOCKS.map((b, i) => [b, i]));
 
@@ -53,8 +57,29 @@ function asksExactAgain(question, findings) {
   return findings.some((f) => f.kind === 'approximate');
 }
 
+// Each decision is one record. Conflicts and client questions are views of it.
+function decide(original, raw, rejected) {
+  const said = list(raw.statements).map((s) => ({ who: text(s.who, 60), found: locate(original, s.quote) })).filter((s) => s.found)
+    .map((s) => ({ who: s.who && original.toLowerCase().includes(s.who.toLowerCase()) ? s.who : '', quote: s.found.quote, start: s.found.start }));
+  const two = new Set(said.map((s) => s.start)).size > 1;
+  if (raw.kind === 'conflict' && !two) rejected.push(`Claimed conflict without two quotes, kept as an open decision: ${text(raw.topic)}`);
+  const d = { title: text(raw.topic, 80), category: CATEGORIES.includes(raw.category) ? raw.category : 'scope',
+    conflict: raw.kind === 'conflict' && two, statements: said, issue: text(raw.issue), options: list(raw.options).map((o) => text(o)).filter(Boolean),
+    context: text(raw.context), recommendation: text(raw.recommendation, 900), reason: text(raw.reason), tradeoff: text(raw.tradeoff),
+    question: text(raw.question, 800), why: text(raw.why), ifPostponed: text(raw.ifPostponed), impact: text(raw.impact),
+    owner: OWNERS[raw.owner] ? raw.owner : 'client', approver: text(raw.approver, 80) || 'not stated',
+    priority: PRIORITIES.includes(raw.priority) ? raw.priority : 'medium', blocks: BLOCKS.includes(raw.blocks) ? raw.blocks : 'nothing' };
+  if (inventedMoney([d.context, d.recommendation, d.question, d.options.join(' ')].join(' '), original)) {
+    rejected.push(`Decision removed, it contained an amount the client never wrote: ${d.title}`);
+    return null;
+  }
+  return d.question ? d : null;
+}
+
 export function buildAnalysis(original, reply) {
   const rejected = [];
+  const decisions = list(reply.decisions).map((raw) => decide(original, raw, rejected)).filter(Boolean)
+    .sort((a, b) => RANK[a.blocks] - RANK[b.blocks] || PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
   const findings = [];
   const unverified = [];
   for (const raw of list(reply.findings)) {
@@ -70,15 +95,10 @@ export function buildAnalysis(original, reply) {
     else findings.push(item);
   }
 
-  const conflicts = [];
-  for (const raw of list(reply.conflicts)) {
-    const a = locate(original, raw.first);
-    const b = locate(original, raw.second);
-    const question = text(raw.question, 800);
-    if (!a || !b || a.start === b.start || !question) { rejected.push('A conflict without two separate quotes'); continue; }
-    conflicts.push({ topic: text(raw.topic, 80), a: a.quote, b: b.quote, impact: text(raw.impact), question,
-      blocks: BLOCKS.includes(raw.blocks) ? raw.blocks : 'architecture' });
-  }
+  const joined = (...parts) => parts.filter(Boolean).join(' ');
+  const conflicts = decisions.filter((d) => d.conflict && d.owner !== 'developer').map((d) => ({ topic: d.title, impact: d.issue,
+    a: d.statements[0].quote, b: d.statements[1].quote, blocks: d.blocks, why: d.why, decision: d,
+    question: [d.recommendation, d.question].filter(Boolean).join('\n') }));
 
   const recommendations = list(reply.recommendations).map((r) => ({ title: text(r.title, 100), detail: text(r.detail, 900),
     tradeoff: text(r.tradeoff), audience: r.audience === 'client' ? 'client' : 'team',
@@ -87,19 +107,14 @@ export function buildAnalysis(original, reply) {
 
   const questions = [];
   const engineering = [];
-  const topics = new Set();
-  const sorted = list(reply.questions).map((q) => ({ topic: text(q.topic, 80).toLowerCase(), context: text(q.context),
-    recommendation: text(q.recommendation, 900), question: text(q.question), why: text(q.why),
-    owner: q.owner === 'engineering' ? 'engineering' : 'client', blocks: BLOCKS.includes(q.blocks) ? q.blocks : 'nothing' }))
-    .filter((q) => q.question)
-    .sort((a, b) => RANK[a.blocks] - RANK[b.blocks]);
-  for (const q of sorted) {
-    if (q.owner === 'engineering') engineering.push(q);
+  for (const d of decisions) {
+    const q = { topic: d.title.toLowerCase(), context: d.context, recommendation: d.recommendation || (d.options.length ? `Options: ${d.options.join('; ')}.` : ''),
+      question: d.question, why: d.why, blocks: d.blocks, decision: d };
+    if (d.owner === 'developer') engineering.push({ ...q, recommendation: joined(d.recommendation, d.reason) });
+    else if (d.conflict) continue;
     else if (asksExactAgain(q.question, findings)) rejected.push(`Asked again for a figure already given: ${q.question}`);
-    else if (inventedMoney(`${q.context} ${q.recommendation} ${q.question}`, original)) rejected.push(`Contained an amount the client never wrote: ${q.question}`);
-    else if ((q.topic && topics.has(q.topic)) || questions.some((k) => similar(k.question, q.question))
-      || conflicts.some((c) => similar(c.question, q.question) || (q.topic && c.topic.toLowerCase() === q.topic))) continue;
-    else { topics.add(q.topic); questions.push(q); }
+    else if (questions.some((k) => k.topic === q.topic || similar(k.question, q.question))) continue;
+    else questions.push(q);
   }
 
   // Sentences no finding or conflict touches are shown, so nothing is silently lost.
@@ -113,7 +128,7 @@ export function buildAnalysis(original, reply) {
   const backed = (basis, quote, fallback) => (basis === 'stated' && !locate(original, quote) ? fallback : basis);
   const profile = reply.project ?? {};
   const project = { type: text(profile.type, 120), businessModel: text(profile.businessModel), objective: text(profile.objective),
-    roles: list(profile.roles).map((r) => ({ name: text(r.name, 80), does: text(r.does, 300),
+    workflows: list(profile.workflows).map((w) => text(w)).filter(Boolean), roles: list(profile.roles).map((r) => ({ name: text(r.name, 80), does: text(r.does, 300),
       basis: backed(['stated', 'implied'].includes(r.basis) ? r.basis : 'recommended', r.quote, 'implied') }))
       .filter((r) => r.name) };
   const acceptance = list(reply.acceptance).map((a) => ({ criterion: text(a.criterion),
@@ -124,16 +139,18 @@ export function buildAnalysis(original, reply) {
   const risks = [];
   for (const raw of list(reply.risks)) {
     const risk = { issue: text(raw.issue), why: text(raw.why), affects: text(raw.affects), action: text(raw.action),
-      quote: locate(original, raw.quote)?.quote ?? '' };
+      quote: locate(original, raw.quote)?.quote ?? '', severity: PRIORITIES.includes(raw.severity) ? raw.severity : 'medium',
+      owner: text(raw.owner, 80) || 'not assigned' };
     if (!risk.issue || !risk.why || !risk.action) rejected.push(`Risk without a reason or action: ${risk.issue}`);
     else if (text(raw.quote) && !risk.quote) rejected.push(`Risk quoting words the client never wrote: ${risk.issue}`);
     else if (inventedMoney(`${risk.issue} ${risk.why} ${risk.action}`, original)) rejected.push(`Risk with an invented amount: ${risk.issue}`);
     else risks.push(risk);
   }
-  const warnings = questions.filter((q) => !q.recommendation).map((q) => `No recommended default, add one before sending: ${q.question}`);
+  const warnings = decisions.filter((d) => d.owner !== 'developer' && !d.recommendation && !d.options.length)
+    .map((d) => `No default or options, add them before sending: ${d.question}`);
 
   const analysis = { schema: 2, summary: clean(reply.summary), objectiveClear: reply.objectiveClear !== false,
-    project, findings, unverified, conflicts, recommendations, questions, engineering, uncovered, rejected, warnings,
+    decisions, project, findings, unverified, conflicts, recommendations, questions, engineering, uncovered, rejected, warnings,
     acceptance, risks, assumptions: clean(reply.assumptions), developerDuties: clean(reply.developerDuties),
     budgetNotes: clean(reply.budgetNotes) };
   analysis.readiness = readiness(analysis);
@@ -142,9 +159,10 @@ export function buildAnalysis(original, reply) {
 
 const STAGES = [
   ['Provisional estimate', ['estimate']],
-  ['Final quotation', ['estimate', 'architecture']],
-  ['Scope approval', ['estimate', 'architecture', 'acceptance']],
-  ['Architecture and development', ['estimate', 'architecture']],
+  ['Final quotation', ['estimate', 'scope', 'architecture']],
+  ['Scope approval', ['estimate', 'scope', 'acceptance']],
+  ['Architecture', ['estimate', 'architecture']],
+  ['Development', ['estimate', 'scope', 'architecture']],
   ['Testing and sign off', ['acceptance']],
 ];
 
@@ -162,7 +180,7 @@ export function readiness({ findings, conflicts, questions, objectiveClear }) {
   if (!known) return result('Needs clarification', ['The product and its main workflow are not yet known.', ...at('estimate')]);
   if (conflicts.some((c) => c.blocks === 'estimate')) return result('Blocked by a material decision', at('estimate'));
   if (at('estimate').length) return result('Needs clarification', at('estimate'));
-  if (at('architecture').length) return result('Ready for estimation, with stated assumptions', at('architecture'));
+  if (at('scope', 'architecture').length) return result('Ready for estimation, with stated assumptions', at('scope', 'architecture'));
   if (at('acceptance').length) return result('Ready for technical planning', at('acceptance'));
   if (open.length) return result('Ready with conditions', at('nothing'));
   return result('Ready for development', ['No open decision affects estimate, design or acceptance.']);
@@ -171,7 +189,7 @@ export function readiness({ findings, conflicts, questions, objectiveClear }) {
 const section = (title, lines) => (lines.length ? ['', title, ...new Set(lines)] : []);
 
 export function clientQuestions(analysis) {
-  const clashes = analysis.conflicts.map((c) => ({ priority: 'Critical', choices: [], why: c.impact,
+  const clashes = analysis.conflicts.map((c) => ({ priority: c.blocks === 'nothing' ? 'Optional' : 'Critical', choices: [], why: c.why || c.impact,
     text: `You wrote: ${c.a}\nYou also wrote: ${c.b}\n${c.question}` }));
   const rest = analysis.questions.map((q) => ({ choices: [], why: q.why,
     priority: q.blocks === 'estimate' ? 'Critical' : q.blocks === 'nothing' ? 'Optional' : 'Important',
@@ -212,7 +230,12 @@ export function clientMessage(analysis) {
 }
 
 const BASIS = { stated: 'Confirmed', implied: 'Strongly implied', recommended: 'Recommendation, not confirmed', proposed: 'Recommendation, not confirmed' };
-const WHEN = { estimate: 'Before estimate', architecture: 'Before development', acceptance: 'Before sign off', nothing: 'Can wait' };
+const WHEN = { estimate: 'Before estimate', scope: 'Before scope approval', architecture: 'Before development', acceptance: 'Before testing', nothing: 'Later phase' };
+const record = (d, i) => [`${i + 1}. ${d.title} (${d.conflict ? 'CONFLICT' : 'open'}, ${d.category}, ${d.priority} priority)`,
+  ...d.statements.map((s) => `   ${s.who || 'Client'} wrote: ${s.quote}`),
+  ...[['Issue', d.issue], ['Options', d.options.join('; ')], ['Recommended, NOT approved', d.recommendation], ['Reason', d.reason],
+    ['Trade-off', d.tradeoff], ['Impact', d.impact], ['If postponed', d.ifPostponed]].filter(([, v]) => v).map(([k, v]) => `   ${k}: ${v}`),
+  `   ${OWNERS[d.owner]}. Approver: ${d.approver}. ${WHEN[d.blocks]}.`];
 // Each finding is listed once: its kind decides the section first, then its area.
 const BY_KIND = { exclusion: 'excluded', existing_asset: 'assets', client_responsibility: 'client', developer_responsibility: 'developer',
   external_dependency: 'depends', future_phase: 'future', unresolved_implementation: 'open', missing: 'open' };
@@ -234,24 +257,25 @@ export function internalBrief(analysis) {
       project.businessModel && `How it works (our reading): ${project.businessModel}`, ...found('overview')].filter(Boolean)),
     ...section('BUSINESS OBJECTIVE', [project.objective && `Our reading: ${project.objective}`, ...found('objective')].filter(Boolean)),
     ...section('USER ROLES AND PERMISSIONS', [...project.roles.map((r) => `[${BASIS[r.basis]}] ${r.name}: ${r.does}`), ...found('roles')]),
-    ...section('CONTRADICTIONS', conflicts.map((c) => `${c.topic}: ${c.a} / ${c.b}. ${c.impact}`)),
     ...section('FUNCTIONAL REQUIREMENTS', found('features')),
     ...section('NON FUNCTIONAL REQUIREMENTS', found('quality')),
     ...section('CONFIRMED EXCLUSIONS', excluded.length ? excluded : ['No explicit exclusions provided.']),
     ...section('EXISTING ASSETS', found('assets')),
-    ...section('UNRESOLVED DECISIONS', [...analysis.questions.map((q) => `${WHEN[q.blocks]}: ${q.question}${q.recommendation ? ` Proposed default: ${q.recommendation}` : ''}`), ...found('open')]),
+    ...section('BUSINESS WORKFLOWS', project.workflows),
+    ...(analysis.decisions.length ? ['', 'DECISION REGISTER', ...analysis.decisions.flatMap(record)] : []),
+    ...section('OTHER UNRESOLVED ITEMS', found('open')),
     ...section('ASSUMPTIONS', analysis.assumptions),
     ...section('DEPENDENCIES', found('depends')),
     ...section('CLIENT RESPONSIBILITIES', found('client')),
     ...section('DEVELOPER RESPONSIBILITIES', [...found('developer'), ...analysis.developerDuties.map((d) => `[Proposed] ${d}`)]),
     ...section('ACCEPTANCE CRITERIA', [...found('accept'), ...analysis.acceptance.map((a) => `[${BASIS[a.basis]}] ${a.criterion}`)]),
     ...section('BUDGET AND TIMELINE', [...found('money'), ...analysis.budgetNotes]),
-    ...section('SCOPE RISKS', analysis.risks.map((r) => `${r.issue} Why: ${r.why}${r.affects ? ` Affects: ${r.affects}` : ''} Action: ${r.action}${r.quote ? ` | Client wrote: ${r.quote}` : ''}`)),
+    ...section('SCOPE RISKS', analysis.risks.map((r) => `${r.issue} Why: ${r.why}${r.affects ? ` Affects: ${r.affects}` : ''} Action: ${r.action} Severity: ${r.severity}. Owner: ${r.owner}.${r.quote ? ` | Client wrote: ${r.quote}` : ''}`)),
     ...section('RECOMMENDED MVP', recommendations.filter((r) => r.phase === 'mvp').map(advice)),
     ...section('FUTURE PHASE', [...found('future'), ...recommendations.filter((r) => r.phase === 'later').map(advice)]),
     ...section('OTHER STATED DETAILS', found('other')),
     ...section('ENGINEERING DECISIONS, NOT FOR THE CLIENT', engineering.map((q) => `${q.question} ${q.recommendation}`)),
-    ...section('CHECK BEFORE SENDING', analysis.warnings),
+    ...section('CHECK BEFORE SENDING', [...analysis.warnings, ...analysis.rejected]),
     ...section('NOT CLASSIFIED, READ THESE YOURSELF', analysis.uncovered),
     ...section('UNVERIFIED, NOT TRACEABLE TO THE MESSAGE', analysis.unverified.map((f) => f.statement)),
   ].join('\n');
