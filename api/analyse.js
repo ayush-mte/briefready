@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { KINDS, AREAS, BLOCKS, CATEGORIES, PRIORITIES } from '../public/js/engine.js';
 
-export const MAX_LENGTH = 10000;
+export const MAX_LENGTH = 100000;
 export const MAX_TOKENS = 32000;
 export const TIMEOUT_MS = 120_000;
 const DEFAULT_MODEL = 'gemini-3.8-flash';
