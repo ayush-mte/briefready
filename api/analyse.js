@@ -161,32 +161,71 @@ export function buildRequest(message, model = process.env.GEMINI_MODEL || DEFAUL
 const DEVELOPER_API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const vertexApi = (projectId) => `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/locations/global/interactions`;
 
-// AI Studio keys use the Developer API. If it refuses the key and a project ID is
-// set, the Vertex endpoint is tried. The first error is the one reported.
-async function post(request, key, fetcher, projectId) {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
-  let failure;
-  for (const endpoint of [DEVELOPER_API, ...(projectId ? [vertexApi(projectId)] : [])]) {
-    const response = await fetcher(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(request),
-      signal,
-    });
-    if (response.ok) return response;
-    const detail = await response.json?.().catch(() => null);
-    const error = new Error(`Gemini API status ${response.status}: ${detail?.error?.message ?? 'no detail'}`);
-    error.status = response.status;
-    failure ??= error;
-    if (![400, 401, 403, 404].includes(response.status)) break;
+const RETRY_DELAY_MS = 1000;
+const TRANSIENT = [500, 502, 503, 504];
+const requestId = (response) => response.headers?.get?.('x-request-id') ?? response.headers?.get?.('x-goog-request-id') ?? null;
+
+// One endpoint, with one retry for server errors and dropped connections only.
+// 4xx, quota and timeouts are never retried.
+async function request_(endpoint, init, fetcher, delayMs, count) {
+  for (let again = false; ; again = true) {
+    count.attempts++;
+    let response;
+    try {
+      response = await fetcher(endpoint, init);
+    } catch (error) {
+      if (again || error.name !== 'TypeError') throw error;
+    }
+    if (response?.ok) return response;
+    if (response) {
+      const detail = await response.json?.().catch(() => null);
+      const error = new Error(`Gemini API status ${response.status}: ${detail?.error?.message ?? 'no detail'}`);
+      Object.assign(error, { status: response.status, requestId: requestId(response) });
+      if (again || !TRANSIENT.includes(response.status)) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
-  throw failure;
 }
 
-export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, projectId = PROJECT_ID()) {
+// AI Studio keys use the Developer API. If it refuses the request and a project ID is
+// set, the Vertex endpoint is tried. The first error is the one reported.
+async function post(request, key, fetcher, projectId, delayMs, count) {
+  const init = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(request),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  };
+  try {
+    return await request_(DEVELOPER_API, init, fetcher, delayMs, count);
+  } catch (first) {
+    if (!projectId || ![400, 401, 403, 404].includes(first.status)) throw first;
+    try {
+      return await request_(vertexApi(projectId), init, fetcher, delayMs, count);
+    } catch {
+      throw first;
+    }
+  }
+}
+
+export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, projectId = PROJECT_ID(), { delayMs = RETRY_DELAY_MS } = {}) {
+  const count = { attempts: 0 };
+  try {
+    return { ...await interact(message, key, fetcher, model, projectId, delayMs, count), attempts: count.attempts };
+  } catch (error) {
+    // A DOMException (timeout) accepts new properties too.
+    throw Object.assign(error, { attempts: count.attempts });
+  }
+}
+
+async function interact(message, key, fetcher, model, projectId, delayMs, count) {
   const request = buildRequest(message, model);
-  const response = await post(request, key, fetcher, projectId);
-  const data = await response.json();
+  const response = await post(request, key, fetcher, projectId, delayMs, count);
+  let data;
+  try { data = await response.json(); } catch (error) {
+    if (error.name === 'TimeoutError') throw error;
+    throw failed('bad_body', 'The provider response could not be read');
+  }
   if (data.status !== 'completed') throw failed('incomplete', `Gemini interaction status: ${data.status || 'unknown'}`);
   const text = (data.steps || [])
     .filter((step) => step.type === 'model_output')
@@ -211,28 +250,61 @@ export async function propose(message, key, fetcher = fetch, model = process.env
   };
 }
 
-const failed = (code, message) => Object.assign(new Error(message), { code });
-const CODES = {
-  timeout: 'The model took too long to answer.', incomplete: 'The model stopped before finishing its answer.',
-  no_output: 'The model returned nothing.', bad_json: 'The model reply was cut off or not valid JSON.',
-  bad_shape: 'The model reply did not match the expected structure.', network: 'The model service could not be reached.',
+const failed = (reason, message) => Object.assign(new Error(message), { reason });
+// reason -> [code, stage, message for the user]
+const REPLY_FAILURES = {
+  bad_body: ['RESPONSE_PARSE_ERROR', 'retrieval', 'The model service sent an unreadable response.'],
+  incomplete: ['RESPONSE_PARSE_ERROR', 'retrieval', 'The model stopped before finishing its answer.'],
+  no_output: ['RESPONSE_PARSE_ERROR', 'parsing', 'The model returned nothing.'],
+  bad_json: ['RESPONSE_PARSE_ERROR', 'parsing', 'The model reply was cut off or not valid JSON.'],
+  bad_shape: ['SCHEMA_VALIDATION_ERROR', 'validation', 'The model reply did not match the expected structure.'],
 };
-// Which step failed, without the key or anything quoted from the request.
-export function describe(error, key = '') {
-  const code = error.code && CODES[error.code] ? error.code
-    : error.name === 'TimeoutError' ? 'timeout' : error.status ? `upstream_${error.status}` : 'network';
-  let detail = String(error.message);
-  if (key) detail = detail.split(key).join('[key]');
-  return { code, detail: detail.replace(/(["'`]).{20,}?\1/g, '[quoted]').slice(0, 300) };
+const MESSAGES = {
+  CONFIGURATION_ERROR: 'Gemini is not configured on this server.',
+  AUTHENTICATION_ERROR: 'The Gemini API key was rejected.',
+  PERMISSION_ERROR: 'This API key is not allowed to use the Gemini API or selected model.',
+  QUOTA_ERROR: 'The Gemini quota for this API key has been reached.',
+  RATE_LIMIT_ERROR: 'Gemini is rate limiting this API key. Wait a minute and try again.',
+  MODEL_UNAVAILABLE: 'The selected Gemini model is not available.',
+  INVALID_REQUEST: 'The model service rejected the request. Check the model name and request configuration.',
+  TIMEOUT: 'The model took too long to answer.',
+  UNKNOWN_PROVIDER_ERROR: 'The model service failed or could not be reached.',
+};
+
+function providerCode(status, message) {
+  // Google answers a bad key with 400, not 401.
+  if (status === 401 || /api[ _-]?key (not valid|invalid|expired)|API_KEY_INVALID/i.test(message)) return 'AUTHENTICATION_ERROR';
+  if (status === 403) return 'PERMISSION_ERROR';
+  if (status === 404 || status === 503) return 'MODEL_UNAVAILABLE';
+  if (status === 429) return /quota|billing/i.test(message) ? 'QUOTA_ERROR' : 'RATE_LIMIT_ERROR';
+  if (status === 400) return 'INVALID_REQUEST';
+  return 'UNKNOWN_PROVIDER_ERROR';
 }
 
-const REASONS = {
-  400: 'The model service rejected the request. Check the model name and request configuration.',
-  401: 'The Gemini API key was rejected.',
-  403: 'This API key is not allowed to use the Gemini API or selected model.',
-  404: 'The selected Gemini model was not found.',
-  429: 'Gemini is rate limiting this API key or its quota has been reached.',
-};
+// What failed and where, without the key or anything quoted from the request.
+export function describe(error, key = '') {
+  const [code, stage, userMessage] = REPLY_FAILURES[error.reason] ?? (() => {
+    const found = error.name === 'TimeoutError' ? 'TIMEOUT' : providerCode(error.status, String(error.message));
+    return [found, 'request', MESSAGES[found]];
+  })();
+  let detail = String(error.message);
+  if (key) detail = detail.split(key).join('[key]');
+  return { code, stage, userMessage, reason: error.reason ?? null, status: error.status ?? null,
+    requestId: error.requestId ?? null, attempts: error.attempts ?? 0,
+    detail: detail.replace(/(["'`]).{20,}?\1/g, '[quoted]').slice(0, 300) };
+}
+
+const THINKING = ['minimal', 'low', 'medium', 'high'];
+// Configuration only. It does not call Gemini.
+export function configuration(env = process.env) {
+  const problems = [];
+  const model = env.GEMINI_MODEL || DEFAULT_MODEL;
+  if (!env.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is not set.');
+  if (!/^[a-z0-9][a-z0-9.-]*$/i.test(model)) problems.push('GEMINI_MODEL must be a bare model ID with no spaces, quotes or "models/" prefix.');
+  if (env.GEMINI_THINKING && !THINKING.includes(env.GEMINI_THINKING)) problems.push(`GEMINI_THINKING must be one of ${THINKING.join(', ')}.`);
+  return { provider: 'google-gemini', keySet: Boolean(env.GEMINI_API_KEY), projectSet: Boolean(env.GEMINI_PROJECT_ID), model,
+    configValid: !problems.length, problems, liveVerified: false };
+}
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -242,14 +314,7 @@ function send(res, status, body) {
 }
 
 export default async function handler(req, res) {
-  if (req.method === 'GET') {
-    return send(res, 200, {
-      provider: 'google-gemini',
-      keySet: Boolean(process.env.GEMINI_API_KEY),
-      projectSet: Boolean(PROJECT_ID()),
-      model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
-    });
-  }
+  if (req.method === 'GET') return send(res, 200, configuration());
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
   if (!String(req.headers['content-type']).startsWith('application/json')) {
     return send(res, 415, { error: 'Send JSON.' });
@@ -260,15 +325,20 @@ export default async function handler(req, res) {
     return send(res, 413, { error: `The message is too long (limit ${MAX_LENGTH} characters).` });
   }
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return send(res, 503, { error: 'Gemini is not configured on this server. Add the API key.' });
+  if (!key) return send(res, 503, { error: 'Gemini is not configured on this server. Add the API key.', code: 'CONFIGURATION_ERROR', stage: 'configuration' });
   const ip = req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0];
   if (!allow(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
   const started = Date.now();
+  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  // Never the message, the reply or the key.
+  const meta = () => ({ ms: Date.now() - started, chars: message.length, model });
   try {
-    return send(res, 200, await propose(message, key));
+    const result = await propose(message, key);
+    console.log('analyse ok', JSON.stringify({ attempts: result.attempts, ...meta() }));
+    return send(res, 200, result);
   } catch (error) {
-    const { code, detail } = describe(error, key);
-    console.error('analyse failed', JSON.stringify({ code, detail, ms: Date.now() - started, chars: message.length, model: process.env.GEMINI_MODEL || DEFAULT_MODEL }));
-    return send(res, 502, { error: REASONS[error.status] ?? CODES[code] ?? 'The model did not return a usable answer.', code });
+    const { userMessage, ...found } = describe(error, key);
+    console.error('analyse failed', JSON.stringify({ ...found, ...meta() }));
+    return send(res, 502, { error: userMessage, code: found.code, stage: found.stage });
   }
 }

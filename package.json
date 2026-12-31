@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node dev-server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "smoke:live": "node eval/diagnose.js --smoke",
+    "eval:live": "node eval/benchmarks/run.js"
   },
   "engines": {
     "node": ">=20"

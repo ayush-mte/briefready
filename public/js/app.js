@@ -115,7 +115,10 @@ function change(action) {
 
 function show(text, reply) {
   original = text;
-  smart = reply?.schema === 2 ? buildAnalysis(original, reply) : null;
+  const analysed = reply?.schema === 2 ? buildAnalysis(original, reply) : null;
+  // A reply in which no statement traces back to the message is a failure, not an analysis.
+  if (analysed && !analysed.findings.length) throw new Error('unverifiable');
+  smart = analysed;
   advice = reply && !smart ? acceptAdvice(text, reply) : null;
   items = smart ? [] : reply ? fromModel(original, reply.items) : rulesOnly(original);
   conflicts = smart ? [] : findConflicts(original);
@@ -127,6 +130,7 @@ function show(text, reply) {
   fillDocuments();
   shown = true;
   $('draft-note').hidden = reply !== null;
+  $('ai-note').hidden = !smart;
   $('results').hidden = false;
   $('tree').hidden = false;
   $('shell').classList.add('with-tree');
@@ -179,7 +183,9 @@ async function analyse() {
     show(text, reply);
   } catch (error) {
     console.error(error);
-    showError('Something went wrong while analysing this message.');
+    showError(error.message === 'unverifiable'
+      ? 'The AI reply could not be traced to your message, so it is not shown. (code: SCHEMA_VALIDATION_ERROR)'
+      : 'Something went wrong while analysing this message.', true);
     return;
   }
   jump('questions-section');
