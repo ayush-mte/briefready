@@ -14,8 +14,8 @@ const sequence = (...steps) => {
   fetcher.calls = 0;
   return fetcher;
 };
-const run = (fetcher, projectId) => propose('a blog', 'k', fetcher, 'm', projectId, { delayMs: 0 });
-const failure = (fetcher, projectId) => run(fetcher, projectId).then(() => assert.fail('should fail'), (e) => describe(e, 'k'));
+const run = (fetcher) => propose('a blog', 'k', fetcher, 'm', { delayMs: 0 });
+const failure = (fetcher) => run(fetcher).then(() => assert.fail('should fail'), (e) => describe(e, 'k'));
 
 beforeEach(() => { resetLimit(); delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_PROJECT_ID; delete process.env.GEMINI_THINKING; delete process.env.GEMINI_MODEL; });
 
@@ -73,9 +73,11 @@ test('only transient failures are retried, once', async () => {
   assert.equal(down.calls, 2);
 });
 
-test('a failing Vertex fallback does not hide the first error', async () => {
-  const fetcher = sequence(() => bad(403, 'refused'), () => { throw new TypeError('fetch failed'); });
-  assert.equal((await failure(fetcher, 'p')).code, 'PERMISSION_ERROR');
+test('a refusal is reported as it arrived, with no second endpoint', async () => {
+  process.env.GEMINI_PROJECT_ID = 'p';
+  const fetcher = sequence(() => bad(403, 'refused'), ok);
+  assert.equal((await failure(fetcher)).code, 'PERMISSION_ERROR');
+  assert.equal(fetcher.calls, 1);
 });
 
 test('an unreadable success response is a parse error at retrieval', async () => {

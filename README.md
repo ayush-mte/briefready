@@ -26,13 +26,12 @@ Without a key the app runs in rules-only mode: sentences that pass the word-rule
 |---|---|
 | `GEMINI_API_KEY` | Required for the model. Server only; never sent to the browser. |
 | `GEMINI_MODEL` | Model ID. Set it to `gemini-3.8-flash` (also the default). |
-| `GEMINI_PROJECT_ID` | Optional. Only used to try the Vertex endpoint if the Developer API refuses the key. |
 | `GEMINI_THINKING` | Optional thinking level, default `medium`. |
 
 ## Deploy (Vercel)
 
 1. Project Settings, General: **Root Directory** must be empty (the repository root), Framework Preset "Other".
-2. Settings, Environment Variables: add `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`, (`GEMINI_PROJECT_ID` is optional).
+2. Settings, Environment Variables: add `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`.
 3. Push to `main`, or redeploy. Environment variable changes need a new deployment.
 4. Review your Google AI Studio usage and quotas. The app's rate limit is not a spend limit.
 
@@ -163,5 +162,7 @@ This section replaces earlier descriptions of rules deciding what the model may 
 | `GEMINI_API_KEY=... npm run smoke:live` | Yes, one small request | The key, model and request format work |
 | `GEMINI_API_KEY=... npm run eval:live` | Yes, every scenario | Real output, saved to `eval/results/` for human scoring |
 
-Optional variables for both live commands: `GEMINI_MODEL`, `GEMINI_THINKING`, `GEMINI_PROJECT_ID`.
+Optional variables for both live commands: `GEMINI_MODEL`, `GEMINI_THINKING`.
+
+If the API rejects a request, `npm run isolate` sends synthetic requests that change one thing at a time and prints which one fails.
 `GET /api/analyse` checks configuration only; `liveVerified` is always `false` there.

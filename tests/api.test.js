@@ -1,7 +1,7 @@
 // Gemini API tests use a mocked fetch. They do not prove live API access.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { propose, buildRequest, resetLimit, MAX_TOKENS } from '../api/analyse.js';
+import handler, { propose, describe, buildRequest, resetLimit, MAX_TOKENS, MAX_LENGTH, ENDPOINT } from '../api/analyse.js';
 
 const good = JSON.stringify({
   findings: [{ kind: 'confirmed', area: 'feature', statement: 'blog', quote: 'a blog', note: '' }],
@@ -60,7 +60,7 @@ test('route: method, content type, empty and oversized message, missing key', as
   assert.equal((await call({ message: 'x' }, {}, 'PUT')).statusCode, 405);
   assert.equal((await call({ message: 'x' }, { 'content-type': 'text/plain' })).statusCode, 415);
   assert.equal((await call({ message: '  ' })).statusCode, 400);
-  assert.equal((await call({ message: 'x'.repeat(10001) })).statusCode, 413);
+  assert.equal((await call({ message: 'x'.repeat(MAX_LENGTH + 1) })).statusCode, 413);
   assert.equal((await call({ message: 'x' })).statusCode, 503);
 });
 
@@ -87,22 +87,27 @@ test('setup check identifies Gemini config without revealing key', async () => {
   assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, projectSet: true, model: 'gemini-3.8-flash', configValid: true, problems: [], liveVerified: false });
 });
 
-test('endpoint: Developer API first, Vertex only when the key is refused', async () => {
-  const run = async (statuses, projectId) => {
-    const urls = [];
-    const fetcher = async (url) => {
-      urls.push(new URL(url).host);
-      const status = statuses[urls.length - 1];
-      return status === 200 ? reply(good)() : { ok: false, status, json: async () => ({ error: { message: `code ${status}` } }) };
-    };
-    const error = await propose('a blog', 'k', fetcher, 'm', projectId).then(() => null, (e) => e);
-    return { urls, error };
-  };
-  const dev = 'generativelanguage.googleapis.com';
-  assert.deepEqual((await run([200])).urls, [dev]);
-  assert.deepEqual((await run([401, 200], 'p')).urls, [dev, 'aiplatform.googleapis.com']);
-  assert.deepEqual((await run([429], 'p')).urls, [dev]);
-  assert.equal((await run([403, 401], 'p')).error.status, 403);
+test('endpoint: Developer API only, even when a project ID is set', async () => {
+  const urls = [];
+  const fetcher = async (url) => { urls.push(url); return { ok: false, status: 400, json: async () => ({ error: { message: 'no' } }) }; };
+  await assert.rejects(propose('a blog', 'k', fetcher, 'm'), /400: no/);
+  assert.deepEqual(urls, [ENDPOINT]);
+});
+
+test('a refusal keeps the provider body, code and headers, without key or client text', async () => {
+  const message = 'Ravi wants a booking app for his clinic in town';
+  const refuse = (body) => async () => ({
+    ok: false, status: 400, headers: new Headers({ 'x-request-id': 'req-1' }), text: async () => body,
+  });
+  const failure = async (body) => describe(await propose(message, 'secret-key', refuse(body), 'm').catch((e) => e), 'secret-key');
+  const found = await failure(JSON.stringify([{ error: { code: 400, status: 'INVALID_ARGUMENT', message: `Model "gemini-3.8-flash-lite" not found. secret-key ${message}` } }]));
+  assert.equal(found.apiCode, 'INVALID_ARGUMENT');
+  assert.equal(found.requestId, 'req-1');
+  assert.equal(found.endpoint, ENDPOINT);
+  assert.match(found.apiMessage, /gemini-3\.8-flash-lite/);
+  assert.doesNotMatch(JSON.stringify(found), /secret-key|Ravi|booking app/);
+  assert.match((await failure('<html>Bad Request</html>')).detail, /Bad Request/);
+  assert.match((await failure('')).detail, /empty response body/);
 });
 
 test('each failure reports its step, without the key or client text', async (t) => {

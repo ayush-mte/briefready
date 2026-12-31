@@ -7,7 +7,6 @@ export const MAX_LENGTH = 10000;
 export const MAX_TOKENS = 32000;
 export const TIMEOUT_MS = 120_000;
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const PROJECT_ID = () => process.env.GEMINI_PROJECT_ID;
 
 const str = { type: 'string' };
 const pick = (values) => ({ type: 'string', enum: values });
@@ -158,69 +157,93 @@ export function buildRequest(message, model = process.env.GEMINI_MODEL || DEFAUL
   };
 }
 
-const DEVELOPER_API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const vertexApi = (projectId) => `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/locations/global/interactions`;
+export const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 
 const RETRY_DELAY_MS = 1000;
 const TRANSIENT = [500, 502, 503, 504];
-const requestId = (response) => response.headers?.get?.('x-request-id') ?? response.headers?.get?.('x-goog-request-id') ?? null;
+const HEADERS = ['x-request-id', 'x-goog-request-id', 'content-type', 'retry-after', 'server-timing'];
+
+// Removes the key and anything repeated from the client's message.
+export function scrub(value, key = '', message = '') {
+  let out = String(value ?? '');
+  if (key) out = out.split(key).join('[key]');
+  if (message.trim().length >= 4) out = out.split(message).join('[client text]');
+  for (let i = 0; i + 20 <= out.length; i++) {
+    if (!message.includes(out.slice(i, i + 20))) continue;
+    let end = i + 20;
+    while (end < out.length && message.includes(out.slice(i, end + 1))) end++;
+    out = `${out.slice(0, i)}[client text]${out.slice(end)}`;
+  }
+  // Quoted prose only, so that model IDs and field names stay readable.
+  return out.replace(/(["'`])(?=[^"'`]*\s)[^"'`]{20,}\1/g, '[quoted]');
+}
+
+// Reads the refusal as text first: the body is not always the JSON shape we expect.
+async function providerError(response, endpoint, key, message) {
+  let raw = '';
+  try {
+    raw = typeof response.text === 'function' ? await response.text() : JSON.stringify(await response.json());
+  } catch { /* the status alone is still worth reporting */ }
+  let body = null;
+  try { body = JSON.parse(raw); } catch { /* not JSON */ }
+  const found = (Array.isArray(body) ? body[0] : body)?.error;
+  const clean = (value) => (value == null ? null : scrub(value, key, message).slice(0, 1000));
+  const apiMessage = clean(typeof found === 'string' ? found : found?.message);
+  const providerBody = clean(raw);
+  const headers = Object.fromEntries(HEADERS.map((h) => [h, response.headers?.get?.(h)]).filter(([, v]) => v));
+  return Object.assign(new Error(`Gemini API status ${response.status}: ${apiMessage ?? (providerBody || 'empty response body')}`), {
+    status: response.status,
+    // Judged on the unredacted body.
+    badKey: /api[ _-]?key (not valid|invalid|expired)|API_KEY_INVALID/i.test(raw),
+    endpoint,
+    apiCode: clean(found?.status ?? found?.code),
+    apiMessage,
+    providerBody,
+    headers,
+    requestId: headers['x-request-id'] ?? headers['x-goog-request-id'] ?? null,
+  });
+}
 
 // One endpoint, with one retry for server errors and dropped connections only.
 // 4xx, quota and timeouts are never retried.
-async function request_(endpoint, init, fetcher, delayMs, count) {
-  for (let again = false; ; again = true) {
-    count.attempts++;
-    let response;
-    try {
-      response = await fetcher(endpoint, init);
-    } catch (error) {
-      if (again || error.name !== 'TypeError') throw error;
-    }
-    if (response?.ok) return response;
-    if (response) {
-      const detail = await response.json?.().catch(() => null);
-      const error = new Error(`Gemini API status ${response.status}: ${detail?.error?.message ?? 'no detail'}`);
-      Object.assign(error, { status: response.status, requestId: requestId(response) });
-      if (again || !TRANSIENT.includes(response.status)) throw error;
-    }
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-  }
-}
-
-// AI Studio keys use the Developer API. If it refuses the request and a project ID is
-// set, the Vertex endpoint is tried. The first error is the one reported.
-async function post(request, key, fetcher, projectId, delayMs, count) {
+// There is no Vertex fallback: Vertex needs OAuth credentials, not a Developer API key.
+export async function post(request, key, { fetcher = fetch, message = '', delayMs = RETRY_DELAY_MS, count = { attempts: 0 } } = {}) {
   const init = {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify(request),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   };
-  try {
-    return await request_(DEVELOPER_API, init, fetcher, delayMs, count);
-  } catch (first) {
-    if (!projectId || ![400, 401, 403, 404].includes(first.status)) throw first;
+  for (let again = false; ; again = true) {
+    count.attempts++;
+    let response;
     try {
-      return await request_(vertexApi(projectId), init, fetcher, delayMs, count);
-    } catch {
-      throw first;
+      response = await fetcher(ENDPOINT, init);
+    } catch (error) {
+      if (again || error.name !== 'TypeError') throw Object.assign(error, { endpoint: ENDPOINT });
     }
+    if (response?.ok) return response;
+    if (response) {
+      const error = await providerError(response, ENDPOINT, key, message);
+      if (again || !TRANSIENT.includes(response.status)) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
 }
 
-export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, projectId = PROJECT_ID(), { delayMs = RETRY_DELAY_MS } = {}) {
+export async function propose(message, key, fetcher = fetch, model = process.env.GEMINI_MODEL || DEFAULT_MODEL, { delayMs = RETRY_DELAY_MS } = {}) {
   const count = { attempts: 0 };
   try {
-    return { ...await interact(message, key, fetcher, model, projectId, delayMs, count), attempts: count.attempts };
+    return { ...await interact(message, key, fetcher, model, delayMs, count), attempts: count.attempts };
   } catch (error) {
     // A DOMException (timeout) accepts new properties too.
     throw Object.assign(error, { attempts: count.attempts });
   }
 }
 
-async function interact(message, key, fetcher, model, projectId, delayMs, count) {
+async function interact(message, key, fetcher, model, delayMs, count) {
   const request = buildRequest(message, model);
-  const response = await post(request, key, fetcher, projectId, delayMs, count);
+  const response = await post(request, key, { fetcher, message, delayMs, count });
   let data;
   try { data = await response.json(); } catch (error) {
     if (error.name === 'TimeoutError') throw error;
@@ -284,14 +307,14 @@ function providerCode(status, message) {
 // What failed and where, without the key or anything quoted from the request.
 export function describe(error, key = '') {
   const [code, stage, userMessage] = REPLY_FAILURES[error.reason] ?? (() => {
-    const found = error.name === 'TimeoutError' ? 'TIMEOUT' : providerCode(error.status, String(error.message));
+    const found = error.name === 'TimeoutError' ? 'TIMEOUT' : providerCode(error.status, error.badKey ? 'API_KEY_INVALID' : String(error.message));
     return [found, 'request', MESSAGES[found]];
   })();
-  let detail = String(error.message);
-  if (key) detail = detail.split(key).join('[key]');
   return { code, stage, userMessage, reason: error.reason ?? null, status: error.status ?? null,
-    requestId: error.requestId ?? null, attempts: error.attempts ?? 0,
-    detail: detail.replace(/(["'`]).{20,}?\1/g, '[quoted]').slice(0, 300) };
+    endpoint: error.endpoint ?? null, apiCode: error.apiCode ?? null,
+    apiMessage: error.apiMessage ?? null, providerBody: error.providerBody ?? null,
+    headers: error.headers ?? {}, requestId: error.requestId ?? null, attempts: error.attempts ?? 0,
+    detail: scrub(error.message, key).slice(0, 1000) };
 }
 
 const THINKING = ['minimal', 'low', 'medium', 'high'];
@@ -338,7 +361,8 @@ export default async function handler(req, res) {
     return send(res, 200, result);
   } catch (error) {
     const { userMessage, ...found } = describe(error, key);
-    console.error('analyse failed', JSON.stringify({ ...found, ...meta() }));
+    const vertexFallback = process.env.GEMINI_PROJECT_ID ? 'disabled: needs OAuth, GEMINI_PROJECT_ID is ignored' : undefined;
+    console.error('analyse failed', JSON.stringify({ ...found, vertexFallback, ...meta() }));
     return send(res, 502, { error: userMessage, code: found.code, stage: found.stage });
   }
 }
