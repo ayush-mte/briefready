@@ -19,8 +19,8 @@ for (const [name, message] of names.map((n) => [n, cases[n]])) {
     const a = buildAnalysis(message, reply);
     console.log(`${name}: OK in ${Date.now() - started} ms, model ${reply.model}, attempts ${reply.attempts}, schema valid, ${a.findings.length} findings, ${a.decisions.length} decisions, ${a.conflicts.length} conflicts, ${a.rejected.length} rejected`);
   } catch (error) {
-    const { code, stage, status, attempts, requestId, detail } = describe(error, key);
-    console.log(`${name}: FAILED after ${Date.now() - started} ms, code ${code}, stage ${stage}, HTTP ${status ?? 'none'}, attempts ${attempts}, request ID ${requestId ?? 'none'}\n  ${detail}`);
+    const { code, stage, status, attempts, requestId, endpoint, apiCode, detail } = describe(error, key);
+    console.log(`${name}: FAILED after ${Date.now() - started} ms, code ${code}, stage ${stage}, HTTP ${status ?? 'none'}, attempts ${attempts}, request ID ${requestId ?? 'none'}, API code ${apiCode ?? 'none'}\n  ${endpoint ?? 'no endpoint'}\n  ${detail}`);
     process.exitCode = 1;
   }
 }
