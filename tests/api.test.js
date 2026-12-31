@@ -80,10 +80,11 @@ test('route: rate limit, safe error and no API key disclosure', async (t) => {
 test('setup check identifies Gemini config without revealing key', async () => {
   assert.deepEqual((await call(undefined, {}, 'GET')).body, {
     provider: 'google-gemini', keySet: false, projectSet: true, model: 'gemini-3.8-flash',
+    configValid: false, problems: ['GEMINI_API_KEY is not set.'], liveVerified: false,
   });
   process.env.GEMINI_API_KEY = 'secret-key';
   const res = await call(undefined, {}, 'GET');
-  assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, projectSet: true, model: 'gemini-3.8-flash' });
+  assert.deepEqual(res.body, { provider: 'google-gemini', keySet: true, projectSet: true, model: 'gemini-3.8-flash', configValid: true, problems: [], liveVerified: false });
 });
 
 test('endpoint: Developer API first, Vertex only when the key is refused', async () => {
@@ -108,12 +109,13 @@ test('each failure reports its step, without the key or client text', async (t) 
   process.env.GEMINI_API_KEY = 'secret-key';
   const logs = [];
   t.mock.method(console, 'error', (...args) => logs.push(args.join(' ')));
+  t.mock.method(console, 'log', () => {});
   const cases = [
-    [async () => { throw new DOMException('slow', 'TimeoutError'); }, 'timeout'],
-    [reply('{"findings":['), 'bad_json'],
-    [reply('{"findings":"Ravi wants an app"}'), 'bad_shape'],
-    [reply(good, 'INCOMPLETE'), 'incomplete'],
-    [async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'bad secret-key "Ravi wants an app for his clinic"' } }) }), 'upstream_400'],
+    [async () => { throw new DOMException('slow', 'TimeoutError'); }, 'TIMEOUT'],
+    [reply('{"findings":['), 'RESPONSE_PARSE_ERROR'],
+    [reply('{"findings":"Ravi wants an app"}'), 'SCHEMA_VALIDATION_ERROR'],
+    [reply(good, 'INCOMPLETE'), 'RESPONSE_PARSE_ERROR'],
+    [async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'bad secret-key "Ravi wants an app for his clinic"' } }) }), 'INVALID_REQUEST'],
   ];
   for (const [fetcher, code] of cases) {
     resetLimit();

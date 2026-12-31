@@ -73,7 +73,8 @@ Instruction-like sentences are never confirmed. Code, not the model, works out M
 - **Limit of the checks.** Code cannot tell whether a model question is already answered, or whether a risk is true. Read them before sending.
 - **Checks run in the browser** as plain functions, so they are unit tested without a model. The server only returns proposals.
 - **Structured outputs** (`response_format`) plus Zod, which also enforces the length limits the API does not. A cut-off or refused reply is an error.
-- **No temperature, no tools.** Effort is `low`, `max_output_tokens` is 16,000.
+- **No temperature, no tools.** Thinking level is `medium` by default, `max_output_tokens` is 32,000.
+- **Errors.** Failures are classified (for example `AUTHENTICATION_ERROR`, `QUOTA_ERROR`, `TIMEOUT`) with the stage they happened in. Server errors and dropped connections are retried once.
 - **Untrusted input.** The message sits between tags with a random name, so it cannot close them itself.
 - **Limits.** 10,000 characters; 5 requests per minute per address and 30 per server instance.
 - **Failure.** If the model call fails, the page shows the reason and offers Try again. The keyword draft appears only when the user asks for it, and both documents are marked incomplete.
@@ -153,3 +154,14 @@ This section replaces earlier descriptions of rules deciding what the model may 
 - `public/js/engine.js` checks quotes against the message, drops invented amounts and duplicate questions, lists unclassified sentences and computes readiness from what each open decision blocks. It does not reclassify meaning.
 - The keyword draft is shown only on request and is marked incomplete.
 - `npm test` uses mocked replies. Conflicts and client questions come from one `decisions` list. Live quality over 13 scenarios: `GEMINI_API_KEY=... node eval/benchmarks/run.js --show`. It has no mocked mode.
+
+### Mocked tests and live tests
+
+| Command | Calls Gemini? | What it shows |
+|---|---|---|
+| `npm test` | No, all replies are faked | Our request, validation, errors and engine behaviour |
+| `GEMINI_API_KEY=... npm run smoke:live` | Yes, one small request | The key, model and request format work |
+| `GEMINI_API_KEY=... npm run eval:live` | Yes, every scenario | Real output, saved to `eval/results/` for human scoring |
+
+Optional variables for both live commands: `GEMINI_MODEL`, `GEMINI_THINKING`, `GEMINI_PROJECT_ID`.
+`GET /api/analyse` checks configuration only; `liveVerified` is always `false` there.

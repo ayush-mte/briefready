@@ -61,9 +61,10 @@ export async function requestProposals(message, fetcher = fetch) {
     body: JSON.stringify({ message }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !(Array.isArray(data.items) || Array.isArray(data.findings))) {
-    const reason = data.error || 'The model could not be reached.';
-    throw Object.assign(new Error(`${reason} (code: ${data.code || `http_${response.status}`})`), { status: response.status });
-  }
+  const fail = (reason, code) => { throw Object.assign(new Error(`${reason} (code: ${code})`), { status: response.status }); };
+  if (!response.ok) fail(data.error || 'The model could not be reached.', data.code || `http_${response.status}`);
+  // Only a complete analysis may be shown as AI output.
+  const complete = data.schema === 2 && data.findings?.length > 0 && Array.isArray(data.decisions) && Array.isArray(data.summary);
+  if (!complete) fail('The server reply was not a complete analysis.', 'SCHEMA_VALIDATION_ERROR');
   return data;
 }

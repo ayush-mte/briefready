@@ -111,7 +111,7 @@ export function buildAnalysis(original, reply) {
     const q = { topic: d.title.toLowerCase(), context: d.context, recommendation: d.recommendation || (d.options.length ? `Options: ${d.options.join('; ')}.` : ''),
       question: d.question, why: d.why, blocks: d.blocks, decision: d };
     if (d.owner === 'developer') engineering.push({ ...q, recommendation: joined(d.recommendation, d.reason) });
-    else if (d.conflict) continue;
+    else if (d.conflict || conflicts.some((c) => c.topic.toLowerCase() === q.topic && q.topic)) continue;
     else if (asksExactAgain(q.question, findings)) rejected.push(`Asked again for a figure already given: ${q.question}`);
     else if (questions.some((k) => k.topic === q.topic || similar(k.question, q.question))) continue;
     else questions.push(q);
