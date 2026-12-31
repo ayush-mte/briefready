@@ -6,7 +6,7 @@ import { KINDS, AREAS, BLOCKS, CATEGORIES, PRIORITIES } from '../public/js/engin
 export const MAX_LENGTH = 100000;
 export const MAX_TOKENS = 32000;
 export const TIMEOUT_MS = 120_000;
-const DEFAULT_MODEL = 'gemini-3.8-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash';
 const PROJECT_ID = () => process.env.GEMINI_PROJECT_ID;
 
 const str = { type: 'string' };
