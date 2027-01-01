@@ -1,6 +1,7 @@
 // Schema 2. The model judges meaning; this file checks evidence and structure only.
 // No keyword rule here may reclassify what a client's sentence means.
 import { splitSentences } from './split.js';
+import { NEGATION, LIMITS } from './words.js';
 
 export const KINDS = {
   confirmed: 'Confirmed', implied: 'Strongly implied', approximate: 'Approximate', proposed: 'Proposed, not final',
@@ -59,6 +60,21 @@ function asksExactAgain(question, findings) {
   return findings.some((f) => f.kind === 'approximate');
 }
 
+// The model's restatement must not drop a denial or change a number. If it might have, show the client's words.
+const NEGATES = new RegExp(NEGATION.source, 'i');
+const numbers = (s) => (s.match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, ''));
+function distorted(item, original) {
+  if (!item.quote) return false;
+  const denied = item.kind !== 'exclusion' && NEGATES.test(item.quote.replace(LIMITS, ''))
+    && !NEGATES.test(item.statement) && !/\b(?:exclu\w+|without|only|undecided|unapproved)\b/i.test(item.statement);
+  const known = new Set(numbers(original));
+  return denied || numbers(item.statement).some((n) => !known.has(n));
+}
+
+const sameStart = (a, b) => a.statements.map((s) => s.start).sort().join() === b.statements.map((s) => s.start).sort().join();
+const repeats = (a, b) => sameStart(a, b) && (a.title.toLowerCase() === b.title.toLowerCase() || similar(a.question, b.question))
+  && (a.statements.length > 0 || a.question.toLowerCase() === b.question.toLowerCase());
+
 export const byUrgency = (a, b) => RANK[a.blocks] - RANK[b.blocks]
   || PRIORITIES.indexOf((a.decision ?? a).priority) - PRIORITIES.indexOf((b.decision ?? b).priority);
 export const conflictView = (d) => ({ topic: d.title, impact: d.issue, a: d.statements[0].quote, b: d.statements[1].quote,
@@ -89,7 +105,8 @@ function decide(original, raw, rejected) {
 export function buildAnalysis(original, reply) {
   const rejected = [];
   const decisions = list(reply.decisions).map((raw) => decide(original, raw, rejected)).filter(Boolean)
-    .sort(byUrgency);
+    .sort(byUrgency)
+    .filter((d, i, all) => !all.slice(0, i).some((earlier) => repeats(earlier, d)));
   const findings = [];
   const unverified = [];
   for (const raw of list(reply.findings)) {
@@ -102,7 +119,13 @@ export function buildAnalysis(original, reply) {
     // Only a "missing" entry may stand without the client's words.
     if (!found && kind !== 'missing') unverified.push(item);
     else if (inventedMoney(`${statement} ${item.note}`, original)) unverified.push(item);
-    else findings.push(item);
+    else {
+      if (distorted(item, original)) {
+        item.statement = item.quote;
+        item.note = [item.note, 'Shown in your words: the AI wording may have changed a number or a denial'].filter(Boolean).join('. ');
+      }
+      if (!findings.some((f) => f.kind === item.kind && f.start === item.start && f.statement.toLowerCase() === item.statement.toLowerCase())) findings.push(item);
+    }
   }
 
   const joined = (...parts) => parts.filter(Boolean).join(' ');
@@ -236,13 +259,14 @@ export function clientMessage(analysis) {
   return lines.join('\n');
 }
 
+export const sourceName = (sources) => (sources.length > 1 ? 'AI + rules' : sources[0] === 'ai' ? 'AI' : 'rules');
 const BASIS = { stated: 'Confirmed', implied: 'Strongly implied', recommended: 'Recommendation, not confirmed', proposed: 'Recommendation, not confirmed' };
 const WHEN = { estimate: 'Before estimate', scope: 'Before scope approval', architecture: 'Before development', acceptance: 'Before testing', nothing: 'Later phase' };
 const record = (d, i) => [`${i + 1}. ${d.title} (${d.conflict ? 'CONFLICT' : 'open'}, ${d.category}, ${d.priority} priority)`,
   ...d.statements.map((s) => `   ${s.who || 'Client'} wrote: ${s.quote}`),
   ...[['Issue', d.issue], ['Options', d.options.join('; ')], ['Recommended, NOT approved', d.recommendation], ['Reason', d.reason],
     ['Trade-off', d.tradeoff], ['Impact', d.impact], ['If postponed', d.ifPostponed]].filter(([, v]) => v).map(([k, v]) => `   ${k}: ${v}`),
-  `   ${OWNERS[d.owner]}. Approver: ${d.approver}. ${WHEN[d.blocks]}. Approval pending.${d.sources?.join() === 'rules' ? ' Found by word rules only.' : ''}`];
+  `   ${OWNERS[d.owner]}. Approver: ${d.approver}. ${WHEN[d.blocks]}. Approval pending.${d.sources?.join() === 'rules' ? ' Found by word rules only.' : d.sources?.length > 1 ? ' Supported by AI and word rules.' : ''}`];
 // Each finding is listed once: its kind decides the section first, then its area.
 const BY_KIND = { disputed: 'open', exclusion: 'excluded', existing_asset: 'assets', client_responsibility: 'client', developer_responsibility: 'developer',
   external_dependency: 'depends', future_phase: 'future', unresolved_implementation: 'open', missing: 'open' };
@@ -252,7 +276,7 @@ const BY_AREA = { feature: 'features', payment: 'features', integration: 'featur
 
 export function internalBrief(analysis) {
   const { findings, conflicts, recommendations, engineering, project, readiness: ready } = analysis;
-  const line = (f) => `[${LABELS[f.kind]}] ${f.statement}${f.note ? ` (${f.note})` : ''}${f.quote ? ` | Client wrote: ${f.quote}` : ''}`;
+  const line = (f) => `[${LABELS[f.kind]}${f.sources ? `, ${sourceName(f.sources)}` : ''}] ${f.statement}${f.note ? ` (${f.note})` : ''}${f.quote ? ` | Client wrote: ${f.quote}` : ''}`;
   const found = (bucket) => findings.filter((f) => (BY_KIND[f.kind] ?? BY_AREA[f.area]) === bucket).map(line);
   const advice = (r) => `[Recommendation] ${r.title}: ${r.detail}${r.tradeoff ? ` Trade-off: ${r.tradeoff}` : ''}`;
   const excluded = found('excluded');

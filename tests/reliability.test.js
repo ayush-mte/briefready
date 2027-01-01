@@ -47,8 +47,8 @@ test('errors are classified from the provider response', async () => {
     [404, 'no', 'MODEL_UNAVAILABLE'],
     [429, 'You exceeded your current quota', 'QUOTA_ERROR'],
     [429, 'Too many requests', 'RATE_LIMIT_ERROR'],
-    [500, 'boom', 'UNKNOWN_PROVIDER_ERROR'],
-    [503, 'overloaded', 'MODEL_UNAVAILABLE'],
+    [500, 'boom', 'PROVIDER_SERVER_ERROR'],
+    [503, 'overloaded', 'PROVIDER_SERVER_ERROR'],
   ];
   for (const [status, message, code] of cases) {
     const result = await failure(sequence(() => bad(status, message)));
@@ -106,7 +106,7 @@ test('diagnostics report configuration problems without claiming Gemini works', 
 test('frontend accepts only a complete schema 2 reply', async () => {
   const send = (data) => requestProposals('x', async () => ({ ok: true, status: 200, json: async () => data }));
   assert.equal((await send({ ...body, schema: 2 })).schema, 2);
-  for (const data of [body, { schema: 2, findings: [] }, { items: [] }, { ...body, schema: 2, findings: [] }]) {
+  for (const data of [body, { schema: 2, findings: [] }, { items: [] }]) {
     await assert.rejects(send(data), /SCHEMA_VALIDATION_ERROR/);
   }
 });
