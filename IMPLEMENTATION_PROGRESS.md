@@ -30,3 +30,29 @@
 - Readiness shows "Testing and sign off" ready while scope decisions are open (pinned by tests/bakery.test.js). Owner decision.
 - npm audit: zod 3.25.76 has a high severity advisory (memory use on oversized constrained collections); fix is a major upgrade.
 - The mission's healthcare description mixes eval/benchmarks/healthcare.txt and the home healthcare case in scenarios.js. Neither was changed.
+
+# Hybrid AI + word rules (1 Jan 2027, branch feat/hybrid-analysis, not committed)
+
+## Findings and root cause
+- The two engines never ran together: a model reply went through engine.js only; the rules ran only after a failure and a click.
+- Request shape (`response_format` array, model id) matches Google's docs. Unchanged. Schema unchanged.
+
+## Changes
+- public/js/hybrid.js (new): run both on one normalised text, reconcile, degraded modes.
+- engine.js: shared view helpers, merge-only labels, source/disagreement/rule-check sections in the brief.
+- engine-view.js, app.js: new groups and status wording; word-rule draft now appears automatically when the AI fails.
+- api/analyse.js: not changed here; main's diagnostics work replaced the Vertex fallback.
+- eval/benchmarks/compare.js (new), package.json, README.md.
+- tests/hybrid.test.js (new), tests/api.test.js (one added).
+
+## Verification
+- `npm test`: all pass after rebasing on main. Browser check at 375 px with a faked API.
+- Rules-only coverage: `npm run eval:compare`.
+- Live Gemini: NOT VERIFIED (no key). AI-only and hybrid have no scores.
+
+## Open
+- `GEMINI_API_KEY=... npm run smoke:live && npm run eval:live && npm run eval:compare`
+- RentEase scenario text is not in the repository.
+- Figure and denial checks match positions of quotes, not meaning: a wide quote can count a figure as read.
+- Risks have no likelihood field; assumptions have no recorded evidence.
+- The client summary is the model's and is not changed by a disputed finding.

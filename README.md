@@ -166,3 +166,9 @@ Optional variables for both live commands: `GEMINI_MODEL`, `GEMINI_THINKING`.
 
 If the API rejects a request, `npm run isolate` sends synthetic requests that change one thing at a time and prints which one fails.
 `GET /api/analyse` checks configuration only; `liveVerified` is always `false` there.
+
+## How the two engines combine
+
+Gemini and the word rules read the same text at the same time. `public/js/hybrid.js` merges them into one set of questions and one brief. The rules add figures and denials the model did not quote (never as confirmed), flag readings they disagree with, and add contradictions and unapproved amounts. Their template questions appear only in the internal brief. If Gemini fails you get a labelled word-rule draft; if the rules or the merge fail you get a labelled AI-only result.
+
+`npm run eval:compare` compares rules-only, AI-only and hybrid on the benchmark messages. Without `GEMINI_API_KEY` it reports rules-only.
