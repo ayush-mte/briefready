@@ -50,6 +50,26 @@ const negations = (original) => [...original.replace(LIMITS, (m) => ' '.repeat(m
 
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 const inside = (span, all) => all.some((x) => overlaps(span, x));
+// A figure or a denial counts as read only if one quote holds all of it.
+const contains = (span, all) => all.some((x) => x.start <= span.start && x.end >= span.end);
+
+const FILLER = new Set(('we i you they our your their the and but also or a an to of for in on with it is are be will would should must can '
+  + 'need needs want wants require requires please have has this that these those from by as at so').split(' '));
+// Parts of a sentence, split at commas and joining words, that no AI quote touches.
+function unquoted(sentence, read) {
+  const parts = [...sentence.text.matchAll(/(?:(?!\b(?:and|but|while|whereas|although)\b)[^,;])+/gi)];
+  return parts.map((m) => ({ start: sentence.start + m.index, end: sentence.start + m.index + m[0].length, value: m[0].trim() }))
+    .filter((part) => !inside(part, read)
+      && (part.value.toLowerCase().match(/[a-z]{3,}/g) || []).some((word) => !FILLER.has(word)))
+    .map((part) => part.value.replace(/[.!?]+$/, ''));
+}
+
+// What a rule contradiction is about, as words an AI decision on the same subject would use.
+const SUBJECT = { budget: /budget/i, 'launch date': /launch|go[- ]live/i, deadline: /deadline|deliver/i, 'the deadline': /deadline|deliver|launch/i,
+  'screen type': /mobile|desktop|screen/i, urgency: /urgen|rush/i, 'login or accounts': /log ?in|sign ?up|account/i,
+  'online payment': /payment|checkout|razorpay|stripe/i, 'online ordering': /order/i, 'number of rounds': /revision|round/i };
+const subject = (label) => SUBJECT[label]
+  ?? new RegExp(label.replace(/^number of |^time in /, '').replace(/s$/, ''), 'i');
 const spans = (decision) => decision.statements.map((s) => ({ start: s.start, end: s.start + s.quote.length }));
 
 const AREA_OF = { deliverables: 'feature', features: 'feature', content: 'other', outOfScope: 'other', timeline: 'timeline',
@@ -119,26 +139,42 @@ export function reconcile(original, ai, rules) {
   }
 
   // Contradictions found by the rules join the model's record, or become their own.
+  const ruleMade = new Map();
   for (const c of rules.conflicts) {
     const sides = [c.a, c.b].map((s) => ({ who: '', quote: s.quote, start: s.start, end: s.end }));
     const hits = (d) => sides.filter((side) => d.statements.some((s) => touches({ start: s.start, end: s.start + s.quote.length }, side)));
-    const match = analysis.decisions.find((d) => hits(d).length === 2 || (hits(d).length === 1 && SAME_CLASH[c.category]?.includes(d.category)));
-    if (match) {
-      match.sources = ['ai', 'rules'];
-      const seen = hits(match);
-      for (const { who, quote, start } of sides.filter((side) => !seen.includes(side))) match.statements.push({ who, quote, start });
+    // Same subject is required. Sharing a sentence or a broad category is not enough.
+    const about = (d) => SAME_CLASH[c.category]?.includes(d.category) || c.category === 'features';
+    const match = analysis.decisions.find((d) => d.sources.includes('ai') && d.owner !== 'developer' && about(d) && hits(d).length
+      && subject(c.label).test(`${d.title} ${d.issue} ${d.question}`));
+    const statements = sides.filter((s, i) => !i || s.start !== sides[0].start).map(({ who, quote, start }) => ({ who, quote, start }));
+    const target = match ?? ruleMade.get(c.label);
+    if (target) {
+      if (match) match.sources = ['ai', 'rules'];
+      target.statements.push(...statements.filter((s) => !target.statements.some((t) => touches({ start: t.start, end: t.start + t.quote.length },
+        { start: s.start, end: s.start + s.quote.length }))));
+      // An open AI question that turns out to be a contradiction must show both sides to the client.
+      if (!target.conflict && new Set(target.statements.map((s) => s.start)).size > 1) {
+        target.conflict = true;
+        analysis.questions = analysis.questions.filter((q) => q.decision !== target);
+      }
+      analysis.conflicts = analysis.conflicts.filter((view) => view.decision !== target);
+      if (match && target.conflict) analysis.conflicts.push(conflictView(target));
       continue;
     }
-    const statements = sides.filter((s, i) => !i || s.start !== sides[0].start).map(({ who, quote, start }) => ({ who, quote, start }));
-    analysis.decisions.push(ruleDecision({ title: c.label, category: SAME_CLASH[c.category]?.[0] ?? 'scope', statements,
+    const made = ruleDecision({ title: c.label, category: SAME_CLASH[c.category]?.[0] ?? 'scope', statements,
       issue: `Two different answers about ${c.label}.`, question: `Which answer about ${c.label} is right?`,
-      why: 'The two answers lead to different plans.' }));
+      why: 'The two answers lead to different plans.' });
+    analysis.decisions.push(made);
+    ruleMade.set(c.label, made);
   }
 
   // A figure nobody has approved needs a decision, whether or not the model raised one.
   for (const figure of figures(original).filter((f) => f.area === 'money' || f.area === 'payment')) {
     const sentence = sentenceAt(figure.start);
-    if (!sentence || !UNAPPROVED.test(context(sentence)) || analysis.decisions.some((d) => inside(sentence, spans(d)))) continue;
+    const asked = (d) => contains(figure, spans(d))
+      && (['budget', 'pricing', 'payment', 'timeline'].includes(d.category) || `${d.title} ${d.question}`.includes(figure.value));
+    if (!sentence || !UNAPPROVED.test(context(sentence)) || analysis.decisions.some(asked)) continue;
     analysis.decisions.push(ruleDecision({ title: `Approval of ${figure.value}`, category: figure.area === 'money' ? 'budget' : 'pricing',
       statements: [{ who: '', quote: sentence.text, start: sentence.start }], issue: `${figure.value} is mentioned but not approved.`,
       question: `Is ${figure.value} approved?`, why: 'It changes what can be priced and promised.',
@@ -147,16 +183,20 @@ export function reconcile(original, ai, rules) {
 
   // Statements, figures and denials the model did not quote anywhere.
   const read = [...analysis.findings.filter((f) => f.start >= 0), ...analysis.decisions.filter((d) => d.sources.includes('ai')).flatMap(spans)];
-  const gaps = [...figures(original), ...negations(original)].filter((x) => !inside(x, read));
+  const gaps = [...figures(original), ...negations(original)].filter((x) => !contains(x, read));
   for (const sentence of sentences) {
     const items = live.filter((i) => i.start >= sentence.start && i.start < sentence.end);
     const missed = gaps.filter((g) => overlaps(g, sentence));
-    const unread = !inside(sentence, read) && items.some((i) => i.category);
+    const left = items.some((i) => i.category) ? unquoted(sentence, read) : [];
+    const partial = left.length > 0 && inside(sentence, read);
     // Instructions aimed at a tool are locked by the rules and never promoted.
-    if ((!unread && !missed.length) || rules.items.some((i) => i.locked && overlaps(i, sentence))) continue;
+    if ((!left.length && !missed.length) || rules.items.some((i) => i.locked && overlaps(i, sentence))) continue;
     const area = missed.find((g) => g.area !== 'other')?.area ?? AREA_OF[items.find((i) => i.category)?.category] ?? 'other';
-    analysis.findings.push({ kind: ruleKind(context(sentence), items, area), area, statement: sentence.text,
-      note: missed.length ? `The AI did not quote: ${[...new Set(missed.map((g) => g.value))].join(', ')}` : 'The AI did not quote this',
+    const kind = ruleKind(context(sentence), items, area);
+    const skipped = [...new Set(missed.length ? missed.map((g) => g.value) : left)].join(', ');
+    // Partly read: a person checks it, because the rules cannot tell which part the doubt belongs to.
+    analysis.findings.push({ kind: partial ? 'detected' : kind, area, statement: sentence.text,
+      note: missed.length || partial ? `The AI did not quote: ${skipped}` : 'The AI did not quote this',
       quote: sentence.text, start: sentence.start, end: sentence.end, sources: ['rules'] });
   }
 
@@ -202,8 +242,10 @@ export async function analyseHybrid(message, { requestAI, rules = runRules, merg
     (async () => {
       const reply = await requestAI(text);
       const built = buildAnalysis(text, reply);
-      // A reply in which no statement traces back to the message is a failure.
-      if (!built.findings.length) throw new Error('The AI reply could not be traced to your message. (code: SCHEMA_VALIDATION_ERROR)');
+      // Empty findings are fine if something else is. Statements that were all untraceable are not.
+      const usable = built.findings.length || built.decisions.some((d) => d.statements.length) || built.risks.some((r) => r.quote)
+        || (!built.unverified.length && (built.decisions.length || built.risks.length || built.recommendations.length || built.acceptance.length));
+      if (!usable) throw new Error('The AI reply could not be traced to your message. (code: SCHEMA_VALIDATION_ERROR)');
       return { reply, built };
     })(),
     (async () => rules(text))(),

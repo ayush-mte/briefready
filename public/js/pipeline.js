@@ -55,16 +55,28 @@ export function fromModel(original, proposals) {
 }
 
 export async function requestProposals(message, fetcher = fetch) {
-  const response = await fetcher('/api/analyse', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ message }),
-  });
+  let response;
+  try {
+    response = await fetcher('/api/analyse', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+  } catch {
+    throw new Error('The app server could not be reached. Check your connection. (code: NETWORK_ERROR)');
+  }
   const data = await response.json().catch(() => ({}));
   const fail = (reason, code) => { throw Object.assign(new Error(`${reason} (code: ${code})`), { status: response.status }); };
-  if (!response.ok) fail(data.error || 'The model could not be reached.', data.code || `http_${response.status}`);
+  if (!response.ok) {
+    const detail = [data.providerStatus && `HTTP ${data.providerStatus}`, data.providerReason || data.providerCode,
+      data.model && `model ${data.model}`].filter(Boolean).join(', ');
+    // A platform timeout arrives as an HTML page with no code.
+    fail(`${data.error || 'The model could not be reached.'}${detail ? ` [${detail}]` : ''}`,
+      data.code || (response.status === 504 ? 'TIMEOUT' : `http_${response.status}`));
+  }
   // Only a complete analysis may be shown as AI output.
-  const complete = data.schema === 2 && data.findings?.length > 0 && Array.isArray(data.decisions) && Array.isArray(data.summary);
+  const complete = data.schema === 2 && Array.isArray(data.findings) && Array.isArray(data.decisions) && Array.isArray(data.summary)
+    && [data.findings, data.decisions, data.risks, data.recommendations, data.acceptance].some((list) => list?.length);
   if (!complete) fail('The server reply was not a complete analysis.', 'SCHEMA_VALIDATION_ERROR');
   return data;
 }

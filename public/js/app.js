@@ -25,6 +25,7 @@ let smart = null; // schema 2 analysis from the model
 let advice = null; // model questions, risks and ideas; null for an automatic draft
 let edited = false; // true once the user has changed anything
 let shown = false; // true once there are results on screen
+let aiError = ''; // why the last AI attempt failed
 let analysisNodes = [];
 let briefNodes = [];
 
@@ -128,6 +129,7 @@ function show(text, merged) {
   render();
   fillDocuments();
   shown = true;
+  $('draft-note').textContent = `Rules only: ${aiError || 'the AI analysis did not run.'} This draft is incomplete. Check every item before you send it.`;
   $('draft-note').hidden = Boolean(smart);
   $('ai-note').hidden = !smart;
   $('results').hidden = false;
@@ -176,6 +178,7 @@ async function analyse() {
     showError(`The analysis could not be completed. ${result?.errors.ai ?? ''}${shown ? ' Your previous results are still shown.' : ''}`);
     return;
   }
+  aiError = result.errors.ai ?? '';
   // Error text only, never the client's message.
   if (result.errors.rules || result.errors.merge) console.error('Degraded analysis', result.errors);
   try {
@@ -191,8 +194,8 @@ async function analyse() {
       show(result.text, result.analysis);
       const review = reviewCount(result.analysis);
       $('ai-note').textContent = result.mode === 'hybrid'
-        ? `Complete analysis: AI and word rules both contributed.${review ? ` ${review} item(s) need your review.` : ''} Check it before you send anything.`
-        : `${result.analysis.sources[0]} This is a limited analysis. Check it carefully before you send anything.`;
+        ? `AI + rules: both contributed to this analysis.${review ? ` ${review} item(s) need your review.` : ''} Check it before you send anything.`
+        : `AI only: ${result.analysis.sources[0]} This is a limited analysis. Check it carefully before you send anything.`;
     }
   } catch (error) {
     console.error(error);

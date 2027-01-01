@@ -1,7 +1,7 @@
 // The detailed analysis for schema 2 replies.
 import { $, make, button } from './dom.js';
 import { fold } from './views.js';
-import { LABELS } from './engine.js';
+import { LABELS, sourceName } from './engine.js';
 
 const CLASS = { confirmed: 's-confirmed', implied: 's-confirmed', existing_asset: 's-confirmed',
   unresolved_implementation: 's-undecided', missing: 's-unclear', disputed: 's-unclear', detected: 's-undecided', proposed: 's-undecided' };
@@ -11,6 +11,7 @@ export function renderEngine(analysis, original, actions) {
     const line = make('p', undefined, 'plain');
     const body = make('span', f.statement, 'text');
     if (f.quote) body.append(make('span', `Client wrote: ${f.quote}`, 'also'));
+    if (f.sources) body.append(make('span', `Found by: ${sourceName(f.sources)}`, 'also'));
     if (f.kind !== 'confirmed') body.append(button('Mark confirmed', () => actions.confirm(f), 'link'));
     body.append(button('Delete', () => actions.remove(f), 'link'));
     line.append(make('span', LABELS[f.kind], `status ${CLASS[f.kind] ?? ''}`), body);
