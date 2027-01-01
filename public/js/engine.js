@@ -8,6 +8,8 @@ export const KINDS = {
   client_responsibility: 'Client responsibility', developer_responsibility: 'Development team responsibility',
   external_dependency: 'External dependency', future_phase: 'Future phase', exclusion: 'Excluded', missing: 'Missing and material',
 };
+// Set only by the merge with the word rules, never by the model.
+export const LABELS = { ...KINDS, disputed: 'Disputed, needs review', detected: 'Found by word rules only, check' };
 export const AREAS = {
   overview: 'OVERVIEW', objective: 'BUSINESS OBJECTIVES', users: 'USERS AND ROLES', feature: 'FUNCTIONAL REQUIREMENTS',
   permission: 'PERMISSIONS', nonfunctional: 'NON FUNCTIONAL REQUIREMENTS', security: 'SECURITY AND PRIVACY',
@@ -57,6 +59,14 @@ function asksExactAgain(question, findings) {
   return findings.some((f) => f.kind === 'approximate');
 }
 
+export const byUrgency = (a, b) => RANK[a.blocks] - RANK[b.blocks]
+  || PRIORITIES.indexOf((a.decision ?? a).priority) - PRIORITIES.indexOf((b.decision ?? b).priority);
+export const conflictView = (d) => ({ topic: d.title, impact: d.issue, a: d.statements[0].quote, b: d.statements[1].quote,
+  blocks: d.blocks, why: d.why, decision: d, question: [d.recommendation, d.question].filter(Boolean).join('\n') });
+export const questionView = (d, decision = d) => ({ topic: d.title.toLowerCase(), context: d.context,
+  recommendation: d.recommendation || (d.options.length ? `Options: ${d.options.join('; ')}.` : ''),
+  question: d.question, why: d.why, blocks: d.blocks, decision });
+
 // Each decision is one record. Conflicts and client questions are views of it.
 function decide(original, raw, rejected) {
   const said = list(raw.statements).map((s) => ({ who: text(s.who, 60), found: locate(original, s.quote) })).filter((s) => s.found)
@@ -79,7 +89,7 @@ function decide(original, raw, rejected) {
 export function buildAnalysis(original, reply) {
   const rejected = [];
   const decisions = list(reply.decisions).map((raw) => decide(original, raw, rejected)).filter(Boolean)
-    .sort((a, b) => RANK[a.blocks] - RANK[b.blocks] || PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+    .sort(byUrgency);
   const findings = [];
   const unverified = [];
   for (const raw of list(reply.findings)) {
@@ -96,9 +106,7 @@ export function buildAnalysis(original, reply) {
   }
 
   const joined = (...parts) => parts.filter(Boolean).join(' ');
-  const conflicts = decisions.filter((d) => d.conflict && d.owner !== 'developer').map((d) => ({ topic: d.title, impact: d.issue,
-    a: d.statements[0].quote, b: d.statements[1].quote, blocks: d.blocks, why: d.why, decision: d,
-    question: [d.recommendation, d.question].filter(Boolean).join('\n') }));
+  const conflicts = decisions.filter((d) => d.conflict && d.owner !== 'developer').map(conflictView);
 
   const recommendations = list(reply.recommendations).map((r) => ({ title: text(r.title, 100), detail: text(r.detail, 900),
     tradeoff: text(r.tradeoff), audience: r.audience === 'client' ? 'client' : 'team',
@@ -108,8 +116,7 @@ export function buildAnalysis(original, reply) {
   const questions = [];
   const engineering = [];
   for (const d of decisions) {
-    const q = { topic: d.title.toLowerCase(), context: d.context, recommendation: d.recommendation || (d.options.length ? `Options: ${d.options.join('; ')}.` : ''),
-      question: d.question, why: d.why, blocks: d.blocks, decision: d };
+    const q = questionView(d);
     if (d.owner === 'developer') engineering.push({ ...q, recommendation: joined(d.recommendation, d.reason) });
     else if (d.conflict || conflicts.some((c) => c.topic.toLowerCase() === q.topic && q.topic)) continue;
     else if (asksExactAgain(q.question, findings)) rejected.push(`Asked again for a figure already given: ${q.question}`);
@@ -235,9 +242,9 @@ const record = (d, i) => [`${i + 1}. ${d.title} (${d.conflict ? 'CONFLICT' : 'op
   ...d.statements.map((s) => `   ${s.who || 'Client'} wrote: ${s.quote}`),
   ...[['Issue', d.issue], ['Options', d.options.join('; ')], ['Recommended, NOT approved', d.recommendation], ['Reason', d.reason],
     ['Trade-off', d.tradeoff], ['Impact', d.impact], ['If postponed', d.ifPostponed]].filter(([, v]) => v).map(([k, v]) => `   ${k}: ${v}`),
-  `   ${OWNERS[d.owner]}. Approver: ${d.approver}. ${WHEN[d.blocks]}.`];
+  `   ${OWNERS[d.owner]}. Approver: ${d.approver}. ${WHEN[d.blocks]}. Approval pending.${d.sources?.join() === 'rules' ? ' Found by word rules only.' : ''}`];
 // Each finding is listed once: its kind decides the section first, then its area.
-const BY_KIND = { exclusion: 'excluded', existing_asset: 'assets', client_responsibility: 'client', developer_responsibility: 'developer',
+const BY_KIND = { disputed: 'open', exclusion: 'excluded', existing_asset: 'assets', client_responsibility: 'client', developer_responsibility: 'developer',
   external_dependency: 'depends', future_phase: 'future', unresolved_implementation: 'open', missing: 'open' };
 const BY_AREA = { feature: 'features', payment: 'features', integration: 'features', users: 'roles', permission: 'roles',
   nonfunctional: 'quality', security: 'quality', budget: 'money', timeline: 'money', acceptance: 'accept',
@@ -245,12 +252,14 @@ const BY_AREA = { feature: 'features', payment: 'features', integration: 'featur
 
 export function internalBrief(analysis) {
   const { findings, conflicts, recommendations, engineering, project, readiness: ready } = analysis;
-  const line = (f) => `[${KINDS[f.kind]}] ${f.statement}${f.note ? ` (${f.note})` : ''}${f.quote ? ` | Client wrote: ${f.quote}` : ''}`;
+  const line = (f) => `[${LABELS[f.kind]}] ${f.statement}${f.note ? ` (${f.note})` : ''}${f.quote ? ` | Client wrote: ${f.quote}` : ''}`;
   const found = (bucket) => findings.filter((f) => (BY_KIND[f.kind] ?? BY_AREA[f.area]) === bucket).map(line);
   const advice = (r) => `[Recommendation] ${r.title}: ${r.detail}${r.tradeoff ? ` Trade-off: ${r.tradeoff}` : ''}`;
   const excluded = found('excluded');
   return [
     'YOUR PROJECT NOTES (do not send to the client)',
+    ...section('ANALYSIS SOURCES', analysis.sources ?? []),
+    ...section('THE AI AND WORD RULES READ THESE DIFFERENTLY', (analysis.disagreements ?? []).map((d) => `${d.quote} | AI: ${d.ai}. Word rules: ${d.rules}.`)),
     ...section('READINESS', [ready.status, ...ready.reasons.map((r) => `Open: ${r}`),
       ...ready.stages.map((s) => `${s.stage}: ${s.ready ? 'ready' : `waiting on ${s.blockers.join('; ')}`}`)]),
     ...section('PROJECT OVERVIEW', [project.type && `Type: ${project.type}`,
@@ -275,6 +284,7 @@ export function internalBrief(analysis) {
     ...section('FUTURE PHASE', [...found('future'), ...recommendations.filter((r) => r.phase === 'later').map(advice)]),
     ...section('OTHER STATED DETAILS', found('other')),
     ...section('ENGINEERING DECISIONS, NOT FOR THE CLIENT', engineering.map((q) => `${q.question} ${q.recommendation}`)),
+    ...section('WORD RULE CHECKS, FOR YOU ONLY (skip any already answered above)', analysis.ruleChecks ?? []),
     ...section('CHECK BEFORE SENDING', [...analysis.warnings, ...analysis.rejected]),
     ...section('NOT CLASSIFIED, READ THESE YOURSELF', analysis.uncovered),
     ...section('UNVERIFIED, NOT TRACEABLE TO THE MESSAGE', analysis.unverified.map((f) => f.statement)),

@@ -1,8 +1,9 @@
-import { rulesOnly, fromModel, requestProposals } from './pipeline.js';
+import { rulesOnly, requestProposals } from './pipeline.js';
+import { analyseHybrid, normalise, reviewCount } from './hybrid.js';
 import { readiness } from './brief.js';
 import { MAX_QUESTIONS } from './questions.js';
 import { internalDocument, clientDocument, questionList } from './documents.js';
-import { acceptAdvice, codeRisks } from './advice.js';
+import { codeRisks } from './advice.js';
 import { findConflicts, applyConflicts, openConflicts, chooseSide } from './conflicts.js';
 import { topicQuestions } from './topics.js';
 import { download, fillPrintArea } from './export.js';
@@ -11,7 +12,7 @@ import { SAMPLES } from './samples.js';
 import { $, make, button, copy } from './dom.js';
 import { renderQuestions, renderBrief, renderAnalysis, groupByQuote, resetViews } from './views.js';
 import { buildTree, startTree, jump } from './tree.js';
-import { buildAnalysis, readiness as assess, clientQuestions, clientMessage, internalBrief } from './engine.js';
+import { readiness as assess, clientQuestions, clientMessage, internalBrief } from './engine.js';
 import { renderEngine } from './engine-view.js';
 
 const MAX_LENGTH = 10000;
@@ -113,14 +114,12 @@ function change(action) {
   scrollTo(0, at);
 }
 
-function show(text, reply) {
+// merged: the combined analysis, or null for the basic word-rule draft.
+function show(text, merged) {
   original = text;
-  const analysed = reply?.schema === 2 ? buildAnalysis(original, reply) : null;
-  // A reply in which no statement traces back to the message is a failure, not an analysis.
-  if (analysed && !analysed.findings.length) throw new Error('unverifiable');
-  smart = analysed;
-  advice = reply && !smart ? acceptAdvice(text, reply) : null;
-  items = smart ? [] : reply ? fromModel(original, reply.items) : rulesOnly(original);
+  smart = merged;
+  advice = null;
+  items = smart ? [] : rulesOnly(original);
   conflicts = smart ? [] : findConflicts(original);
   flags = smart ? [] : findFlags(original);
   applyConflicts(items, conflicts);
@@ -129,13 +128,13 @@ function show(text, reply) {
   render();
   fillDocuments();
   shown = true;
-  $('draft-note').hidden = reply !== null;
+  $('draft-note').hidden = Boolean(smart);
   $('ai-note').hidden = !smart;
   $('results').hidden = false;
   $('tree').hidden = false;
   $('shell').classList.add('with-tree');
   updateTree();
-  $('stale').hidden = $('message').value === original;
+  $('stale').hidden = normalise($('message').value) === original;
 }
 
 function showError(message, offerDraft = false) {
@@ -164,28 +163,40 @@ async function analyse() {
   const control = $('analyse');
   control.disabled = true;
   control.textContent = 'Analysing...';
-  let reply = null;
-  let failure = null;
+  let result = null;
   try {
-    reply = await requestProposals(text);
+    result = await analyseHybrid(text, { requestAI: requestProposals });
   } catch (error) {
-    failure = error.message || 'The model could not be reached.';
+    console.error(error);
   }
   control.disabled = false;
   control.textContent = 'Analyse project';
 
-  // The keyword draft is much weaker, so it is shown only when the user asks for it.
-  if (failure) {
-    showError(`The analysis could not be completed. ${failure}${shown ? ' Your previous results are still shown.' : ''}`, true);
+  if (!result || result.mode === 'failed') {
+    showError(`The analysis could not be completed. ${result?.errors.ai ?? ''}${shown ? ' Your previous results are still shown.' : ''}`);
     return;
   }
+  // Error text only, never the client's message.
+  if (result.errors.rules || result.errors.merge) console.error('Degraded analysis', result.errors);
   try {
-    show(text, reply);
+    if (result.mode === 'rules-only') {
+      // A weaker draft must not replace a good AI analysis that is already on screen.
+      if (shown && smart) {
+        showError(`The AI analysis could not be completed. ${result.errors.ai} Your previous results are still shown.`, true);
+        return;
+      }
+      show(result.text, null);
+      showError(`The AI analysis could not be completed. ${result.errors.ai} A basic word-rule draft is shown below.`);
+    } else {
+      show(result.text, result.analysis);
+      const review = reviewCount(result.analysis);
+      $('ai-note').textContent = result.mode === 'hybrid'
+        ? `Complete analysis: AI and word rules both contributed.${review ? ` ${review} item(s) need your review.` : ''} Check it before you send anything.`
+        : `${result.analysis.sources[0]} This is a limited analysis. Check it carefully before you send anything.`;
+    }
   } catch (error) {
     console.error(error);
-    showError(error.message === 'unverifiable'
-      ? 'The AI reply could not be traced to your message, so it is not shown. (code: SCHEMA_VALIDATION_ERROR)'
-      : 'Something went wrong while analysing this message.', true);
+    showError('Something went wrong while showing this analysis.', !shown);
     return;
   }
   jump('questions-section');
@@ -207,7 +218,7 @@ function analysisText() {
 function onInput() {
   const length = $('message').value.length;
   $('count').textContent = `${length.toLocaleString('en-IN')} / ${MAX_LENGTH.toLocaleString('en-IN')}`;
-  $('stale').hidden = !shown || $('message').value === original;
+  $('stale').hidden = !shown || normalise($('message').value) === original;
 }
 
 for (const [name, text] of Object.entries(SAMPLES)) {
@@ -220,7 +231,7 @@ $('retry').addEventListener('click', analyse);
 $('reanalyse').addEventListener('click', analyse);
 $('use-draft').addEventListener('click', () => {
   if ((edited || hasTypedEdits()) && !confirm('This replaces your edits. Continue?')) return;
-  $('error').hidden = true; show($('message').value, null);
+  $('error').hidden = true; show(normalise($('message').value), null);
   jump('questions-section');
 });
 $('clear').addEventListener('click', () => { $('message').value = ''; $('error').hidden = true; onInput(); $('message').focus(); });
